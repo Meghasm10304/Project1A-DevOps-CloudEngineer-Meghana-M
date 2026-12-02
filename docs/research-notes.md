@@ -85,3 +85,50 @@ The DORA report identifies four key metrics that predict high performance. For N
 | **Failed Deployment Recovery Time** | Less than 1 hour | Time to restore service after a failure (MTTR) |
 
 *Note: The report highlights that Elite performers are 127x faster in lead time and have an 182x lower change failure rate compared to Low performers.*
+
+
+## Day 2: Pipeline Architecture Design
+
+### 1. GitHub Actions Architecture
+*   **Reusable Workflows:** Allows defining a workflow in one repository and calling it from others. Essential for NovaPay's 10+ microservices to share the same CI/CD stages (e.g., Build, SAST) while maintaining service-specific configurations. Reduces maintenance burden.
+*   **Composite Actions:** Allows combining multiple steps into a single custom action. Useful for complex setup tasks like installing dependencies or configuring tools.
+*   **Matrix Strategies:** Allows running jobs across multiple OS/version combinations (e.g., testing against Node 14, 16, 18 or JDK 8, 11, 17) in parallel to ensure compatibility.
+
+### 2. ArgoCD Sync Strategies
+*   **Automatic Sync:** ArgoCD continuously monitors the cluster and automatically syncs the live state to match the Git-declared state. Best for velocity but requires strict GitOps practices.
+*   **Manual Sync:** Requires a human to approve each sync. Best for Production environments to enforce segregation of duties.
+*   **Prune:** Determines if resources defined in the cluster but *not* in Git should be deleted. Usually enabled in Dev/Staging but disabled in Production to prevent accidental deletion.
+*   **Self-Heal:** If someone manually changes a resource in the cluster (drift), ArgoCD automatically reverts it to the Git state.
+
+### 3. SAST Comparison: SonarQube vs. Semgrep
+*   **SonarQube:**
+    *   *Pros:* Comprehensive code quality + security. Great for technical debt management and long-term trends.
+    *   *Cons:* Heavier, slower, requires more infrastructure.
+    *   *Verdict:* Use for quarterly audits or deep-dive quality checks.
+*   **Semgrep:**
+    *   *Pros:* Extremely fast, lightweight, pattern-based scanning. Easy to integrate into CI pipelines.
+    *   *Cons:* Less comprehensive than SonarQube for general code quality.
+    *   *Verdict:* **Chosen for NovaPay's CI pipeline** because speed is critical for developer feedback loops.
+
+### 4. Container Scanning: Trivy vs. Grype
+*   **Trivy:**
+    *   *Pros:* All-in-one scanner (files, configs, images, Kubernetes). Very popular, extensive vulnerability database.
+    *   *Cons:* Can be resource-intensive on very large images.
+    *   *Verdict:* **Chosen for NovaPay** due to its broad coverage and ease of integration with Kubernetes.
+*   **Grype:**
+    *   *Pros:* Focused specifically on vulnerability matching and SBOM generation. Very fast.
+    *   *Cons:* Less focused on configuration scanning.
+    *   *Verdict:* Good alternative, but Trivy provides a more complete "security gate" for the pipeline.
+
+### 5. OPA (Open Policy Agent) & Rego
+*   **What is OPA?** A general-purpose policy engine that unifies policy enforcement across the stack.
+*   **What is Rego?** The declarative language used to write policies for OPA.
+*   **Why use it?** It allows "Policy as Code." We can write rules like `deny if container runs as root` or `deny if image is not signed`.
+*   **Integration:** Used in Kubernetes via **Kyverno** or **OPA Gatekeeper** to reject non-compliant deployments before they go live.
+
+### 6. Pipeline Architecture Summary
+*   **Parallel Execution:** Stage 3 (SAST) and Stage 4 (Container Scan) run in parallel to reduce total pipeline time.
+*   **Failure Paths:**
+    *   *Security Failures:* Pipeline stops immediately; Developer notified.
+    *   *Compliance Failures:* Deployment rejected; CISO alerted.
+    *   *Deployment Failures:* Auto-rollback triggered; SRE On-Call alerted.
