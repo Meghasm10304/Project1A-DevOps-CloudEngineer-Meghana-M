@@ -36,4 +36,4 @@ The pipeline consists of **8 Canonical Stages** designed to ensure security, com
 *   **Observability:** Prometheus, Grafana
 
 ## 5. Diagram Reference
-See ![NovaPay Pipeline Architecture](docs/01-pipeline-architecture/diagrams/architecture.png) for the visual representation of this architecture.
+See ![NovaPay Pipeline Architecture](diagrams/architecture.png) for the visual representation of this architecture.
