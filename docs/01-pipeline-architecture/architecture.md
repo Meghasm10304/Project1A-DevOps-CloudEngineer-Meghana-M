@@ -36,4 +36,4 @@ The pipeline consists of **8 Canonical Stages** designed to ensure security, com
 *   **Observability:** Prometheus, Grafana
 
 ## 5. Diagram Reference
-See `diagrams\architecture.png` for the visual representation of this architecture.
+See `diagrams/pipeline-architecture-v1.png` for the visual representation of this architecture.
