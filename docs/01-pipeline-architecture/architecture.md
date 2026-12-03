@@ -37,3 +37,9 @@ The pipeline consists of **8 Canonical Stages** designed to ensure security, com
 
 ## 5. Diagram Reference
 See `diagrams/pipeline-architecture-v1.png` for the visual representation of this architecture.
+
+## Validation
+- [x] YAML syntax validated using standard linter.
+- [x] All 8 stages in `stage-details/` have corresponding jobs in `novapay-ci.yml`.
+- [x] No secrets committed; placeholders used for external tools.
+- [x] Job dependencies (`needs`) ensure correct execution order.
