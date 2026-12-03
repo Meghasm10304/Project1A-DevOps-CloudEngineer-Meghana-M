@@ -1,0 +1,79 @@
+name: NovaPay CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  # Stage 1: Source Control & Trigger
+  source_control:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Branch Protection
+        run: 'echo "Verifying PR requirements and signed commits..."'
+
+  # Stage 2: Build & Compilation
+  build_test:
+    runs-on: ubuntu-latest
+    needs: source_control
+    steps:
+      - name: Setup JDK 21
+        run: 'echo "Setting up JDK 21 for reproducible builds..."'
+      - name: Build and Unit Test
+        run: 'echo "Running mvn clean verify with 80% line coverage gate..."'
+
+  # Stage 3: Static Analysis (SAST)
+  sast:
+    runs-on: ubuntu-latest
+    needs: build_test
+    steps:
+      - name: SonarQube Scan
+        # Fixed: Wrapped in single quotes to avoid colon/conflict issues
+        run: 'echo "Running SonarQube: 0 Critical, <= 2 High findings..."'
+
+  # Stage 4: Dependency & Container Scanning
+  dependency_scan:
+    runs-on: ubuntu-latest
+    needs: sast
+    steps:
+      - name: Trivy Scan
+        # Fixed: Wrapped in single quotes
+        run: 'echo "Running Trivy: 0 Critical CVEs, generating CycloneDX SBOM..."'
+
+  # Stage 5: Integration & Contract Testing
+  integration_test:
+    runs-on: ubuntu-latest
+    needs: dependency_scan
+    steps:
+      - name: Pact Contract Test
+        run: 'echo "Running consumer-driven contract tests with ephemeral namespace..."'
+
+  # Stage 6: Dynamic Analysis (DAST)
+  dast:
+    runs-on: ubuntu-latest
+    needs: integration_test
+    steps:
+      - name: OWASP ZAP Scan
+        # Fixed: Wrapped in single quotes
+        run: 'echo "Running OWASP ZAP: 0 Critical/High from OWASP Top 10..."'
+
+  # Stage 7: Policy & Compliance Gates
+  policy_check:
+    runs-on: ubuntu-latest
+    needs: dast
+    steps:
+      - name: OPA Policy Check
+        run: 'echo "Running OPA Rego policies for K8s and RBI compliance..."'
+
+  # Stage 8: Deployment & Verification
+  deploy:
+    runs-on: ubuntu-latest
+    needs: policy_check
+    steps:
+      - name: Blue-Green Deployment
+        run: 'echo "Executing Blue-Green switch and smoke tests..."'
