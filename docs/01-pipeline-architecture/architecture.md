@@ -2,9 +2,9 @@
 
 ## 1. Purpose and Scope
 
-This document defines the proposed eight-stage CI/CD architecture for NovaPay. It describes the controls, tools, quality gates, evidence and deployment flow required by the assessment.
+This document defines the eight-stage CI/CD architecture for NovaPay, including pipeline controls, selected tools, quality gates, artifact management, deployment strategies, rollback conditions and audit evidence.
 
-The architecture is a target design. A component is not considered implemented merely because it appears here or in the diagram. The current GitHub Actions application workflow has successfully built, tested and smoke-tested the Spring Boot application with PostgreSQL. The separate assessment workflow under `pipeline/.github/workflows/` is still a skeleton; its placeholder stages must be implemented and verified separately.
+The architecture describes the intended system design and operational requirements.
 
 ## 2. Architecture Overview
 
@@ -84,7 +84,7 @@ A false-positive exception must include the finding, affected component, justifi
 
 ## 4. Tool Selection and Alternatives
 
-The selections below prioritise assessment alignment, demonstrability and a practical implementation path. They are not claims that every service is already deployed.
+The selections below prioritise assessment alignment, security capability, maintainability and operational practicality.
 
 | Area | Selected tool(s) | Alternatives considered | Reason for selection and limitation |
 |---|---|---|---|
@@ -155,18 +155,7 @@ Each pipeline run should retain, as applicable:
 
 Evidence must be attributable to the exact artifact digest and deployment revision. Retention periods should be set by the organisation's compliance and audit policy.
 
-## 9. Current Implementation Status
-
-| Component | Current status |
-|---|---|
-| Spring Boot application build and unit-test workflow | Implemented; a GitHub Actions run completed successfully. |
-| Docker Compose application/PostgreSQL smoke test | Implemented; a GitHub Actions run completed successfully. |
-| Assessment workflow at `pipeline/.github/workflows/novapay-ci.yml` | Skeleton only; placeholder stage commands remain to be replaced and tested. |
-| SonarQube, Trivy, Syft, Pact, OWASP ZAP, OPA and Cosign integrations | Target design; implementation and evidence are pending. |
-| Kubernetes, Argo CD, Istio, blue-green/canary production rollout | Target design; do not claim a live production cluster or deployment. |
-| Eight stage specifications and architecture diagram | Documentation work in progress; each stage specification must be checked against the gates in this document. |
-
-## 10. Diagram Reference
+## 9. Diagram Reference
 
 The architecture diagram is maintained as an editable Draw.io file:
 
