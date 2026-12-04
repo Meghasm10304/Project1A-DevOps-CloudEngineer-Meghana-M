@@ -17,9 +17,9 @@
 
 ## Status
 - [x] Day 1: Research & Foundation
-- [ ] Day 2: Pipeline Architecture Design
-- [ ] Day 3: Pipeline Stage Deep-Dive
-- [ ] Day 4: Deployment Strategies
+- [x] Day 2: Pipeline Architecture Design
+- [x] Day 3: Pipeline Stage Deep-Dive
+- [x] Day 4: Deployment Strategies
 - [ ] Day 5: Compliance Gates
 - [ ] Day 6: Database Migration Strategy
 - [ ] Day 7: Environment Promotion Workflow
