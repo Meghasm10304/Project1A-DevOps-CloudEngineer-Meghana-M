@@ -1,20 +1,63 @@
+
 # Stage 1: Source Control & Trigger
 
-## Purpose
-To ensure that only verified, secure code enters the pipeline.
+## Objective
+Ensure that every pipeline execution starts from traceable, reviewed, and authenticated source code.
 
-## Tool
-*   **GitHub** (Enterprise)
+## Tools
+- **Git** for version control and commit signing.
+- **GitHub** for repository hosting, pull requests, branch controls, and event generation.
+- **GitHub Actions** for receiving repository events and starting the pipeline.
 
-## Why This Tool?
-GitHub provides robust branch protection, GPG signing verification, and webhook integrations essential for triggering automated workflows.
+## Tool Selection Rationale
+GitHub integrates source management, pull-request reviews, signed-commit verification, and Actions triggers in one platform. This keeps the source-control workflow auditable and avoids introducing a separate webhook service. The design uses GitHub repository protections available on the repository's plan; it does not assume GitHub Enterprise-only features.
 
-## Specification
-*   **Input:** Developer Push to Feature Branch.
-*   **Output:** Webhook Event, Pull Request (PR).
-*   **Quality Gates:**
-    *   All commits must be GPG or SSH signed.
-    *   Direct pushes to `main` are blocked.
-    *   PR requires at least one approval.
-*   **Failure Path:** PR is blocked from merging if signatures are invalid.
-*   **Duration:** < 1 minute.
+## Branching Strategy
+- `main`: protected production-ready branch.
+- `feature/<name>`: application or infrastructure changes; merged through pull requests.
+- `release/<version>`: stabilization and release-candidate fixes.
+- `hotfix/<name>`: urgent fixes created from the production release baseline and merged back into the maintained branches.
+- Version tags use semantic versioning, for example `v1.2.0`, to identify release builds.
+
+## Inputs
+- Git commits pushed to feature, release, or hotfix branches.
+- Pull-request creation, update, or synchronization events.
+- Version tags matching `v*`.
+
+## Trigger Configuration
+- Start validation on pushes to relevant branches.
+- Start validation and review checks when a pull request targets `main` or a release branch.
+- Start the release pipeline when a semantic-version tag is pushed.
+- In the monorepo, use path filters so application changes trigger application validation and pipeline/infrastructure changes trigger their relevant checks. Changes to shared configuration or workflow files must not be skipped.
+
+## Quality Gates
+- Commits must be signed using GPG or SSH, and signatures must be verified.
+- Direct pushes to `main` are blocked; changes must arrive through an approved pull request.
+- At least one approving review is required before merge.
+- Required CI and security status checks must pass before merge.
+- Stale approvals are dismissed when new commits are pushed, where repository settings support this control.
+- Release tags must point to an approved, reviewed commit.
+
+## Outputs
+- Verified commit SHA and branch/tag reference.
+- Pull request metadata and review decision.
+- GitHub event payload consumed by the CI workflow.
+- Pipeline run associated with the triggering commit and event.
+
+## Failure Handling
+- Invalid or missing commit signature: reject the commit or block the pull request from merging; the contributor must sign and push a corrected commit.
+- Missing approval or failed required check: block merge until the requirement is satisfied.
+- Invalid or unexpected tag: stop release processing and require a valid version tag.
+- Incorrect path-filter match: correct the workflow filters and rerun validation for the affected commit.
+
+## Retry and Skip Logic
+- Repository events are handled by GitHub Actions; transient workflow startup failures may be rerun against the same commit.
+- Do not retry policy failures such as invalid signatures, missing approvals, or failed required checks without correcting the cause.
+- Skip unrelated monorepo jobs only when path filters establish that their inputs are unchanged. Never skip shared workflow or security configuration validation.
+
+## SLA
+- Event detection and workflow initiation target: less than 1 minute.
+- Pull-request validation duration is measured by the downstream jobs and is not included in this trigger-stage target.
+
+## Audit Evidence
+Retain the commit SHA, author, signature-verification result, branch or tag, pull-request URL, reviewer approvals, required-check results, triggering event, workflow run ID, and timestamps. These records provide traceability from the source change to subsequent pipeline stages.
