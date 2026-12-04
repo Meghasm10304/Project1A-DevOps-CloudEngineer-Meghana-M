@@ -1,0 +1,251 @@
+package com.novapay.integration;
+
+import com.jayway.jsonpath.JsonPath;
+import com.novapay.entity.Payment;
+import com.novapay.repository.PaymentRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Full-stack test against a real PostgreSQL (Testcontainers): Flyway migrations, JPA mapping,
+ * REST API, error handling and actuator health. Runs in "mvn verify" (Failsafe, *IT suffix).
+ * Skipped automatically when Docker is not available.
+ */
+@SpringBootTest(properties = {
+        // Satisfy the ${DB_USERNAME}/${DB_PASSWORD} placeholders; the real connection details
+        // come from the Testcontainers @ServiceConnection below and take precedence.
+        "DB_USERNAME=unused-in-tests",
+        "DB_PASSWORD=unused-in-tests"
+})
+@AutoConfigureMockMvc
+@Testcontainers(disabledWithoutDocker = true)
+class PaymentApiIT {
+
+    private static final String BASE = "/api/v1/payments";
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private PaymentRepository paymentRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void cleanDatabase() {
+        paymentRepository.deleteAll();
+    }
+
+    private String createPayment(String sender, String receiver, String amount, String currency) throws Exception {
+        String body = """
+                {"senderAccount":"%s","receiverAccount":"%s","amount":%s,"currency":"%s"}
+                """.formatted(sender, receiver, amount, currency);
+        MvcResult result = mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.paymentId");
+    }
+
+    // ---------- operations ----------
+
+    @Test
+    void health_reportsUpIncludingDatabase() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components.db.status").value("UP"));
+    }
+
+    @Test
+    void livenessAndReadinessProbes_reportUp() throws Exception {
+        mockMvc.perform(get("/actuator/health/liveness"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mockMvc.perform(get("/actuator/health/readiness"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void info_exposesApplicationMetadata() throws Exception {
+        mockMvc.perform(get("/actuator/info"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.app.name").value("NovaPay Payments API"));
+    }
+
+    @Test
+    void flywayMigrations_areAppliedSuccessfully() {
+        Integer applied = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM flyway_schema_history WHERE success = true", Integer.class);
+        assertThat(applied).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void openApiDocumentation_isPublished() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/api/v1/payments")));
+    }
+
+    // ---------- payment lifecycle ----------
+
+    @Test
+    void paymentLifecycle_createReadStatusUpdateAndConflict() throws Exception {
+        String id = createPayment("ACC100001", "ACC200002", "250.75", "USD");
+
+        // persisted correctly
+        Payment stored = paymentRepository.findById(UUID.fromString(id)).orElseThrow();
+        assertThat(stored.getAmount()).isEqualByComparingTo("250.75");
+        assertThat(stored.getCreatedAt()).isNotNull();
+
+        mockMvc.perform(get(BASE + "/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentId").value(id))
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.amount").value(250.75))
+                .andExpect(jsonPath("$.currency").value("USD"));
+
+        mockMvc.perform(get(BASE + "/" + id + "/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        mockMvc.perform(patch(BASE + "/" + id + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        mockMvc.perform(get(BASE + "/" + id + "/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        // terminal state cannot change again
+        mockMvc.perform(patch(BASE + "/" + id + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"FAILED\",\"failureReason\":\"too late\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    void failedPayment_storesFailureReason() throws Exception {
+        String id = createPayment("ACC100001", "ACC200002", "10", "EUR");
+
+        mockMvc.perform(patch(BASE + "/" + id + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"FAILED\",\"failureReason\":\"Insufficient funds (simulated)\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.failureReason").value("Insufficient funds (simulated)"));
+
+        mockMvc.perform(get(BASE + "/" + id))
+                .andExpect(jsonPath("$.failureReason").value("Insufficient funds (simulated)"));
+    }
+
+    // ---------- history / pagination ----------
+
+    @Test
+    void paymentHistory_isPaginatedNewestFirstAndFilterable() throws Exception {
+        String first = createPayment("ACC100001", "ACC200002", "1.00", "USD");
+        createPayment("ACC100001", "ACC200002", "2.00", "USD");
+        String third = createPayment("ACC100001", "ACC200002", "3.00", "USD");
+
+        mockMvc.perform(patch(BASE + "/" + first + "/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get(BASE).param("page", "0").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].paymentId").value(third))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.first").value(true))
+                .andExpect(jsonPath("$.last").value(false));
+
+        mockMvc.perform(get(BASE).param("page", "1").param("size", "2"))
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.last").value(true));
+
+        mockMvc.perform(get(BASE).param("status", "COMPLETED"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].paymentId").value(first));
+
+        mockMvc.perform(get(BASE).param("status", "PENDING"))
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        mockMvc.perform(get(BASE).param("status", "FAILED"))
+                .andExpect(jsonPath("$.totalElements").value(0))
+                .andExpect(jsonPath("$.content", hasSize(0)));
+    }
+
+    // ---------- error handling ----------
+
+    @Test
+    void unknownPayment_returns404InCommonErrorFormat() throws Exception {
+        UUID unknown = UUID.randomUUID();
+        mockMvc.perform(get(BASE + "/" + unknown))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Payment not found: " + unknown));
+    }
+
+    @Test
+    void invalidRequest_returns400WithViolationsAndNothingIsStored() throws Exception {
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"senderAccount\":\"ACC100001\",\"receiverAccount\":\"ACC200002\","
+                                + "\"amount\":-10,\"currency\":\"USD\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.violations[?(@.field=='amount')]").exists());
+
+        assertThat(paymentRepository.count()).isZero();
+    }
+
+    @Test
+    void sameSenderAndReceiver_returns400() throws Exception {
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"senderAccount\":\"ACC100001\",\"receiverAccount\":\"ACC100001\","
+                                + "\"amount\":10,\"currency\":\"USD\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("senderAccount and receiverAccount must be different"));
+    }
+
+    @Test
+    void unsupportedCurrencyCode_returns400() throws Exception {
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"senderAccount\":\"ACC100001\",\"receiverAccount\":\"ACC200002\","
+                                + "\"amount\":10,\"currency\":\"ZZZ\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Unsupported currency code: ZZZ"));
+    }
+}

@@ -1,0 +1,45 @@
+# Local run: PostgreSQL + the NovaPay Payments API.
+# Configuration comes from .env  (cp .env.example .env). No credentials are hardcoded here.
+name: novapay
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-novapay}
+      POSTGRES_USER: ${POSTGRES_USER:-novapay}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set (copy .env.example to .env)}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-local}
+    image: novapay/payments-api:${IMAGE_TAG:-local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-novapay}
+      DB_USERNAME: ${POSTGRES_USER:-novapay}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-local}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    stop_grace_period: 40s        # > SHUTDOWN_TIMEOUT (30s) so in-flight requests can finish
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

@@ -1,0 +1,70 @@
+# All environment-specific values come from environment variables.
+# DB_USERNAME and DB_PASSWORD intentionally have NO defaults: the app must be given credentials.
+spring:
+  application:
+    name: novapay-payments-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/novapay}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:10000}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # schema is owned by Flyway; Hibernate only verifies it
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  lifecycle:
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:30s}
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful              # finish in-flight requests on SIGTERM (zero-downtime rollouts)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true             # /actuator/health/liveness and /actuator/health/readiness
+      show-components: ${HEALTH_SHOW_COMPONENTS:always}
+      show-details: never
+      group:
+        liveness:
+          include: livenessState  # deliberately excludes the DB so a DB blip does not restart pods
+        readiness:
+          include: readinessState,db
+
+  info:
+    env:
+      enabled: true               # exposes the info.* values below at /actuator/info
+    build:
+      enabled: true
+
+info:
+  app:
+    name: NovaPay Payments API
+    environment: ${APP_ENVIRONMENT:local}
+    git-sha: ${GIT_SHA:unknown}   # lets the pipeline verify which build is serving traffic
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.novapay: ${LOG_LEVEL_APP:INFO}
