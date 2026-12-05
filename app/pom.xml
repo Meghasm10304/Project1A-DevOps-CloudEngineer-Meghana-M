@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.16</version>
+        <version>4.0.10</version>
         <relativePath/>
     </parent>
 
@@ -20,12 +20,8 @@
     <properties>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <springdoc.version>2.8.9</springdoc.version>
+        <springdoc.version>3.0.3</springdoc.version>
         <jacoco.version>0.8.13</jacoco.version>
-        <testcontainers.version>1.21.4</testcontainers.version>
-        <spring-framework.version>6.2.19</spring-framework.version>
-        <tomcat.version>10.1.59</tomcat.version>
-        <jackson-bom.version>2.21.9</jackson-bom.version>
         <postgresql.version>42.7.12</postgresql.version>
         <commons-lang3.version>3.18.0</commons-lang3.version>
         <log4j2.version>2.25.5</log4j2.version>
@@ -35,7 +31,7 @@
         <!-- Web, persistence, validation, operations -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -50,7 +46,7 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- Database: PostgreSQL driver + Flyway migrations (Flyway 10+ needs the PostgreSQL module) -->
+        <!-- Database -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -58,8 +54,8 @@
             <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-core</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>
@@ -73,13 +69,24 @@
             <version>${springdoc.version}</version>
         </dependency>
 
-        <!-- Tests: JUnit 5, Mockito, AssertJ, MockMvc (all via starter-test) -->
+        <!-- Technology-specific test support -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Integration tests against a real PostgreSQL (skipped automatically when Docker is unavailable) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Integration tests with PostgreSQL via Testcontainers 2.x -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-testcontainers</artifactId>
@@ -87,18 +94,18 @@
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
-        <!-- Deterministic artifact name: target/novapay.jar (used by the Dockerfile and CI) -->
+        <!-- Deterministic artifact name used by Dockerfile and CI -->
         <finalName>novapay</finalName>
         <plugins>
             <plugin>
@@ -114,8 +121,7 @@
                 </executions>
             </plugin>
 
-            <!-- Unit tests (*Test) run in "test" via Surefire (default).
-                 Integration tests (*IT) run in "integration-test"/"verify" via Failsafe. -->
+            <!-- Integration tests (*IT) run during verify -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
@@ -129,7 +135,7 @@
                 </executions>
             </plugin>
 
-            <!-- Coverage report at target/site/jacoco (input for a coverage quality gate later) -->
+            <!-- JaCoCo coverage report and quality gate -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
