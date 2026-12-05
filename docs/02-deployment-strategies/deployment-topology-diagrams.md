@@ -16,6 +16,8 @@ flowchart TD
     GR --> D
     GR --> A[Health Validation and Approval]
     A --> V
+```
+
 ## 2. Canary Deployment
 
 Canary traffic is gradually increased while the stable version continues serving the remaining production traffic.
@@ -31,6 +33,8 @@ flowchart TD
     M --> A[Automated Analysis]
     A -->|Pass| P[Promote to Next Phase]
     A -->|Fail| R[Rollback to Stable]
+```
+
 ## 3. Canary Traffic Progression
 
 | Phase | Canary Traffic | Stable Traffic | Validation |
