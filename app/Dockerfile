@@ -12,6 +12,7 @@ RUN --mount=type=cache,target=/root/.m2 \
 
 # ---------- Stage 2: runtime ----------
 FROM eclipse-temurin:21-jre-alpine-3.24 AS runtime
+RUN apk upgrade --no-cache
 
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.title="novapay-payments-api" \
