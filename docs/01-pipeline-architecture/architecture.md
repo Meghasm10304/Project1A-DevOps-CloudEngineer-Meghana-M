@@ -192,7 +192,7 @@ This section records implementation evidence collected during the NovaPay projec
 - Workflow trigger and ignore-rule commit: `0543c7a`
 - GitHub Actions run: [NovaPay CI Pipeline - Run #16](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/actions/runs/47534793307)
 - Build and test job: Passed.
-- Docker build, smoke test and security job: Passed.
+- Docker build and smoke test: Passed. The CI security job completed and uploaded security evidence; its Trivy scan is in baseline collection mode (exit-code 0), so this does not establish that the CI image passed vulnerability thresholds.
 - SonarQube analysis: Skipped by the existing main-branch-only job condition. This is not evidence of a successful SonarQube analysis on the migration branch.
 
 ### 10.3 Remaining implementation work
