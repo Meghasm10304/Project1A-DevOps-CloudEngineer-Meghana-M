@@ -3,7 +3,9 @@ name: NovaPay CI Pipeline
 
 on:
   push:
-    branches: [main]
+    branches: 
+      - main
+      - fix/spring-boot-4-security-upgrade
     paths:
       - 'app/**'
       - '.github/workflows/**'
