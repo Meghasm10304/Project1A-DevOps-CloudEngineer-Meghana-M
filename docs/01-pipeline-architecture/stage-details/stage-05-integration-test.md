@@ -13,6 +13,13 @@ Verify that the application integrates correctly with its database and that API 
 
 **Why these tools?** Pact verifies API compatibility, while Docker Compose provides a repeatable test environment without requiring a Kubernetes cluster.
 
+## Inputs
+- Application source code and Git commit SHA.
+- Application configuration and API specifications.
+- PostgreSQL database configuration and migration scripts.
+- Consumer and provider Pact contract files.
+- Agreed API performance baseline and test configuration.
+
 ## Process
 1. Start the application and PostgreSQL using Docker Compose.
 2. Run database integration tests.
@@ -25,7 +32,9 @@ Verify that the application integrates correctly with its database and that API 
 - Consumer and provider contracts must match.
 - Database operations and migrations must succeed.
 - API changes must remain backward-compatible.
-- Performance must not exceed the agreed baseline.
+- API response time and throughput must remain within the approved performance baseline.
+- Any agreed latency or error-rate threshold breach must block pipeline progression.
+- Performance thresholds must be documented before the test execution.
 
 ## Failure Handling
 - Integration or database failure: inspect logs and correct the issue.
@@ -33,12 +42,19 @@ Verify that the application integrates correctly with its database and that API 
 - Transient environment failure: allow one retry.
 - Persistent failure: block pipeline progression.
 
+## Retry and Skip Logic
+- Retry transient database or test-environment startup failures once.
+- Do not retry confirmed integration or contract-test failures without correcting the cause.
+- Do not skip mandatory database integration tests for application changes.
+- Run Pact verification whenever a consumer or provider API contract changes.
+- Block release progression if required contract evidence is unavailable.
+
 ## Output
 - Integration and contract test results.
 - JUnit test reports.
 - Pact verification results.
 
-## Execution Target
+## SLA
 Approximately 5 minutes, depending on test and environment startup time.
 
 ## Audit Evidence

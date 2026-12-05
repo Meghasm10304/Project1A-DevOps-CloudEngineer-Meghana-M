@@ -12,6 +12,12 @@ Analyze source code for security vulnerabilities, coding defects, and maintainab
 
 **Why SonarQube?** It combines code-quality metrics, security analysis, and configurable quality gates in one platform. Semgrep is an alternative, but is not required in this pipeline.
 
+## Inputs
+- Application source code and Git commit SHA.
+- Maven project configuration and dependency definitions.
+- SonarQube project configuration and quality gate settings.
+- Build and test results from Stage 2.
+
 ## Process
 1. Run SonarQube analysis on the application source code.
 2. Identify security vulnerabilities, bugs, and code-quality issues.
@@ -29,12 +35,18 @@ Analyze source code for security vulnerabilities, coding defects, and maintainab
 - Quality gate failure: review findings, fix the code, and rerun analysis.
 - Scanner or server failure: inspect logs and retry after resolving the issue.
 
+## Retry and Skip Logic
+- Retry transient scanner or server failures once after checking service availability.
+- Do not retry quality gate failures without correcting the identified issues.
+- Do not skip analysis for application source-code changes.
+- Skip analysis only when changes are confirmed to be unrelated to application code, subject to the configured workflow conditions.
+
 ## Output
 - Static analysis and security report.
 - Vulnerability and code-quality findings.
 - Quality gate result.
 
-## Execution Target
+## SLA
 Approximately 2 minutes, depending on project size and analysis server availability.
 
 ## Audit Evidence

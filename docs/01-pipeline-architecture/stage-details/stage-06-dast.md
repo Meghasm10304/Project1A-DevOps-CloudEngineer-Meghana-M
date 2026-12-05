@@ -12,6 +12,13 @@ Test the running NovaPay application for security vulnerabilities that may only 
 
 **Why OWASP ZAP?** It supports automated web application scanning, API testing, and vulnerability reporting.
 
+## Inputs
+- Running NovaPay application in an isolated staging environment.
+- Git commit SHA and application build identifier.
+- OpenAPI specification and API endpoint definitions.
+- Safe test credentials for authenticated scanning.
+- OWASP ZAP scan configuration and security thresholds.
+
 ## Process
 1. Deploy the application to an isolated staging environment.
 2. Run passive and active scans using OWASP ZAP.
@@ -20,9 +27,11 @@ Test the running NovaPay application for security vulnerabilities that may only 
 5. Review findings and publish the scan report.
 
 ## Quality Gates
-- Zero Critical or High vulnerabilities.
-- Medium and Low findings must be recorded and reviewed.
-- False positives must be documented and approved before being excluded.
+- Critical vulnerabilities: 0.
+- High vulnerabilities: 0.
+- Medium and Low findings must be recorded, assessed, and assigned remediation decisions.
+- False positives must be manually verified and documented with approval before exclusion.
+- Authenticated scan failures must be reported when authentication is required.
 - Failed security gates block pipeline progression.
 
 ## Failure Handling
@@ -30,12 +39,19 @@ Test the running NovaPay application for security vulnerabilities that may only 
 - Suspected false positive: verify manually and document the decision.
 - Scan failure: inspect configuration and logs, then rerun the scan.
 
+## Retry and Skip Logic
+- Retry transient staging-environment or scanner failures once.
+- Do not retry confirmed security findings without remediation or an approved exception.
+- Do not skip DAST for release candidates.
+- If the application is unavailable or authentication fails, mark the scan as failed rather than reporting it as passed.
+- Any approved exception must include justification, authorization, and an expiry or review date.
+
 ## Output
 - OWASP ZAP scan report.
 - Identified vulnerabilities and severity levels.
 - Documented false-positive decisions.
 
-## Execution Target
+## SLA
 Approximately 10 minutes, depending on application size and scan configuration.
 
 ## Audit Evidence

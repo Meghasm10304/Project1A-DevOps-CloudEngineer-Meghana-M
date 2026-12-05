@@ -13,6 +13,13 @@ Identify vulnerable dependencies, container packages, and license risks before a
 
 **Why these tools?** Trivy provides vulnerability and license scanning, while Syft generates a detailed inventory of software components.
 
+## Inputs
+- Application source code and dependency manifests.
+- Maven dependency tree and resolved dependency versions.
+- Dockerfile and base-image reference.
+- Built Docker image and image digest.
+- Approved vulnerability and software license policies.
+
 ## Process
 1. Scan application dependencies using Trivy.
 2. Generate an SBOM in CycloneDX or SPDX format using Syft.
@@ -24,8 +31,11 @@ Identify vulnerable dependencies, container packages, and license risks before a
 - Critical vulnerabilities: 0.
 - High vulnerabilities with CVSS greater than 8.0: 0.
 - Dependencies must comply with the approved license policy.
-- GPL-restricted licenses must be flagged for review.
+- GPL, AGPL, and SSPL licenses must be flagged for review and approval.
+- Unknown or unapproved licenses must block release until reviewed.
+- Base images must use approved sources and traceable version references.
 - Scan results and SBOM must be generated successfully.
+- Security findings must not be silently ignored or suppressed.
 
 ## Failure Handling
 - Critical or policy-blocking vulnerability: block pipeline progression.
@@ -33,12 +43,19 @@ Identify vulnerable dependencies, container packages, and license risks before a
 - Restricted license: review and obtain approval before proceeding.
 - Scanner failure: inspect logs and retry after resolving the issue.
 
+## Retry and Skip Logic
+- Retry transient scanner, database download, or registry failures once.
+- Do not retry confirmed vulnerability or license-policy violations without remediation.
+- Do not skip dependency or container scanning for release images.
+- If SBOM generation fails, block release progression.
+- Any approved exception must include documented justification and authorization.
+
 ## Output
 - Dependency and container scan reports.
 - CycloneDX or SPDX SBOM.
 - Vulnerability and license findings.
 
-## Execution Target
+## SLA
 Approximately 3–5 minutes, depending on image size and dependency count.
 
 ## Audit Evidence

@@ -13,6 +13,15 @@ Deploy NovaPay using GitOps practices, progressively route production traffic, a
 | Prometheus | Monitor application and deployment metrics |
 | GitHub Actions | Automate deployment verification and pipeline progression |
 
+## Inputs
+- Approved application image reference and immutable digest.
+- GitOps repository and Kubernetes manifests.
+- Kubernetes cluster and ArgoCD application configuration.
+- Istio traffic-routing configuration.
+- Smoke-test and synthetic transaction definitions.
+- Prometheus monitoring endpoints and approved SLO thresholds.
+- Previous stable deployment revision for rollback.
+
 ## Process
 1. Update the GitOps repository with the approved application image digest and Kubernetes manifests.
 2. ArgoCD synchronizes the desired configuration with the Kubernetes cluster.
@@ -23,11 +32,12 @@ Deploy NovaPay using GitOps practices, progressively route production traffic, a
 7. Promote the deployment when verification checks pass.
 
 ## Quality Gates
-- Kubernetes workloads must become healthy and ready.
+- Kubernetes workloads must become healthy and ready within the configured deployment timeout.
 - Smoke tests and synthetic transactions must pass.
-- Error rate must remain below 0.1%.
-- Application latency must remain below 200 ms.
-- Traffic promotion requires successful health and monitoring checks.
+- Error rate must remain below 0.1% during the observation window.
+- Application latency must remain below the approved 200 ms threshold.
+- Traffic promotion requires successful health, smoke-test, and monitoring checks.
+- Rollback must be available before production traffic is shifted.
 - Failed verification blocks deployment promotion.
 
 ## Failure Handling
@@ -36,6 +46,13 @@ Deploy NovaPay using GitOps practices, progressively route production traffic, a
 - Error rate or latency threshold breach: roll back the deployment and alert the SRE team.
 - ArgoCD synchronization failure: inspect deployment status and configuration before retrying.
 
+## Retry and Skip Logic
+- Retry transient ArgoCD synchronization or Kubernetes API failures once after checking cluster health.
+- Do not retry failed smoke tests or SLO breaches without investigating the cause.
+- Do not skip readiness, smoke-test, or monitoring checks before traffic promotion.
+- Stop traffic progression immediately when a rollback threshold is breached.
+- If rollback cannot be completed automatically, stop further traffic changes and escalate to the SRE team.
+
 ## Output
 - Deployment and synchronization status.
 - Verified application image digest and version.
@@ -43,7 +60,7 @@ Deploy NovaPay using GitOps practices, progressively route production traffic, a
 - Deployment health and monitoring metrics.
 - Rollback or promotion records.
 
-## Execution Target
+## SLA
 Approximately 5 minutes, depending on deployment and verification time.
 
 ## Audit Evidence
