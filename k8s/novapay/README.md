@@ -25,15 +25,23 @@ The PostgreSQL password is stored in a Kubernetes Secret created separately. Sec
 - Docker Desktop
 - Minikube
 - kubectl
-- Local NovaPay application image: `novapay/payments-api:local`
+- Local Blue image: novapay/payments-api:local
+- Local Green image: novapay/payments-api:green-v2
 
 ## 4. Create the Local Environment
 
-Start Minikube and load the application image:
+Start Minikube, build the separately tagged Green release, and load both images:
 
 ```bash
 minikube start --driver=docker --cpus=2 --memory=2048 --disk-size=15g
+
+docker build \
+  --build-arg GIT_SHA=green-v2-demo \
+  -t novapay/payments-api:green-v2 \
+  ./app
+
 minikube image load novapay/payments-api:local
+minikube image load novapay/payments-api:green-v2
 ```
 
 Create the namespace and configuration:
@@ -152,12 +160,16 @@ The local implementation has successfully demonstrated:
 - Green traffic promotion through a Kubernetes Service selector.
 - Rollback to Blue and restoration to Green.
 - Payment persistence across traffic switches.
+- Separate Blue and Green image tags.
+- Green v2 release identity verified through `/actuator/info`.
+- Main application Service confirmed routing to Green v2.
+- Existing synthetic payment retrieved successfully through the main Service after promotion.
 
 ## 10. Scope and Limitations
 
 This is a local Kubernetes demonstration, not a production deployment.
 
-- Blue and Green currently use the same application image and release metadata.
+- Blue and Green use different image tags and release identifiers, but currently contain the same application source code. This demonstrates release-artifact separation, not a functional application-code upgrade.
 - Traffic switching is performed manually through a Kubernetes Service selector.
 - Istio, Redis, canary traffic percentages and automated rollback are not implemented in this demo.
 - Sustained-load zero-downtime behaviour has not yet been validated.

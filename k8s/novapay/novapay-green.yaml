@@ -21,7 +21,7 @@ spec:
       terminationGracePeriodSeconds: 40
       containers:
         - name: novapay
-          image: novapay/payments-api:local
+          image: novapay/payments-api:green-v2
           imagePullPolicy: Never
           ports:
             - name: http
@@ -46,7 +46,7 @@ spec:
             - name: LOG_LEVEL_APP
               value: INFO
             - name: GIT_SHA
-              value: local-kubernetes-demo
+              value: green-v2-demo
           resources:
             requests:
               cpu: 250m

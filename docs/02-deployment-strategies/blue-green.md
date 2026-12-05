@@ -112,7 +112,10 @@ The following components were deployed and verified in the local `novapay-demo` 
 
 **Implementation limitations:**
 
-- Both colours currently use the same application image and release metadata. A distinct application-version upgrade has not yet been demonstrated.
+- Blue uses `novapay/payments-api:local`, while Green uses `novapay/payments-api:green-v2`.
+- Green's `green-v2-demo` release identifier was verified through `/actuator/info` via both the preview Service and the main application Service.
+- The existing synthetic payment was successfully retrieved through the main Service after Green promotion, confirming shared database continuity.
+- The two image artifacts currently contain the same application source code. This demonstrates release-artifact separation, not a functional application-code upgrade.
 - Traffic switching and rollback were performed manually by changing the Kubernetes Service selector.
 - No Istio VirtualService, Redis session store, automated rollback policy or canary traffic progression was deployed.
 - Sustained-load testing during traffic switching has not yet been performed. Therefore, production-grade zero-downtime behaviour is not claimed.
