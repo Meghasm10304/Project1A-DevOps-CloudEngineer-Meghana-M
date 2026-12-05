@@ -1,1 +1,6 @@
 .vscode/
+
+# Local Kubernetes credentials and secret manifests
+k8s/**/secret*.yaml
+k8s/**/secret*.yml
+k8s/**/secrets/

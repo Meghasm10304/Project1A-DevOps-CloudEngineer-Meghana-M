@@ -5,7 +5,7 @@
 
 This document defines the proposed Blue-Green deployment procedure for NovaPay. It complements the main deployment strategy by describing the release sequence, validation checks, traffic switching and rollback actions.
 
-**Design status:** Proposed target design. Kubernetes, Istio, Redis and PostgreSQL are not claimed to be deployed by this document.
+**Design status:** Blue-Green application deployment and shared PostgreSQL are implemented and tested locally on Minikube. Istio, Redis and production traffic management remain proposed target components.
 
 ## 2. Environment Architecture
 
@@ -92,3 +92,28 @@ Trigger rollback for failed smoke tests, critical payment-integrity issues, sust
 - [ ] Traffic switch and effective route verified.
 - [ ] Stable colour retained for rollback until acceptance.
 - [ ] Evidence recorded and architecture status labelled accurately.
+
+## 9. Local Minikube Implementation Evidence
+
+**Test date:** 5 December 2026
+
+The following components were deployed and verified in the local `novapay-demo` Kubernetes namespace:
+
+- PostgreSQL 16 StatefulSet with a bound 1 GiB PersistentVolumeClaim.
+- Blue and Green application Deployments, each with one Ready replica.
+- Shared PostgreSQL connectivity from both application deployments.
+- Application readiness and liveness endpoints returned HTTP 200.
+- A synthetic payment was created through Blue and retrieved through Green using the same payment ID.
+- The active Kubernetes Service selector was changed from Blue to Green.
+- Traffic was switched back to Blue for a rollback test. Retrieving the existing synthetic payment returned HTTP 200 with the original payment data.
+- The Service selector was restored to Green and verified.
+- Both application deployments and PostgreSQL remained Ready after the tests.
+- Kubernetes manifests passed `kubectl apply --dry-run=client`.
+
+**Implementation limitations:**
+
+- Both colours currently use the same application image and release metadata. A distinct application-version upgrade has not yet been demonstrated.
+- Traffic switching and rollback were performed manually by changing the Kubernetes Service selector.
+- No Istio VirtualService, Redis session store, automated rollback policy or canary traffic progression was deployed.
+- Sustained-load testing during traffic switching has not yet been performed. Therefore, production-grade zero-downtime behaviour is not claimed.
+- The local test validates application and database continuity using synthetic payment data. It does not establish production or regulatory compliance.
