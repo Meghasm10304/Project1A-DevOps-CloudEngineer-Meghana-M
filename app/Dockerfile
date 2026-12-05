@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -ntp -DskipTests clean package
 
 # ---------- Stage 2: runtime ----------
-FROM eclipse-temurin:21-jre-alpine AS runtime
+FROM eclipse-temurin:21-jre-alpine-3.24 AS runtime
 
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.title="novapay-payments-api" \
