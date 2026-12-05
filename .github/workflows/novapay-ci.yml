@@ -63,9 +63,9 @@ jobs:
           name: novapay-jar
           path: app/target/novapay.jar
 
-  # Docker image build and smoke test
+  # Docker build, application smoke test and container security
   docker-smoke:
-    name: Docker Build and Smoke Test
+    name: Docker Build, Smoke Test and Security
     needs: build-test
     runs-on: ubuntu-latest
 
@@ -91,6 +91,7 @@ jobs:
       - name: Start application and PostgreSQL
         env:
           GIT_SHA: ${{ github.sha }}
+          IMAGE_TAG: ${{ github.sha }}
         run: docker compose up -d --build --wait --wait-timeout 180
 
       - name: Verify application health
@@ -103,6 +104,48 @@ jobs:
           curl -fsS -X POST http://localhost:8080/api/v1/payments \
             -H 'Content-Type: application/json' \
             -d '{"senderAccount":"ACC100001","receiverAccount":"ACC200002","amount":10.50,"currency":"USD"}'
+
+      - name: Verify image tag and revision
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker image inspect "novapay/payments-api:${IMAGE_TAG}" \
+            --format 'Image ID: {{.Id}}{{println}}Revision: {{index .Config.Labels "org.opencontainers.image.revision"}}'
+
+      # Stage 4A: Generate Software Bill of Materials
+      - name: Generate container SBOM with Syft
+        uses: anchore/sbom-action@v0.24.3
+        with:
+          image: novapay/payments-api:${{ github.sha }}
+          format: spdx-json
+          output-file: ${{ github.workspace }}/app/novapay-sbom.spdx.json
+          artifact-name: novapay-container-sbom
+          upload-artifact: false
+
+      # Stage 4B: Scan container vulnerabilities
+      # Initial baseline mode: collect findings before enforcing thresholds.
+      - name: Scan container image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: novapay/payments-api:${{ github.sha }}
+          format: json
+          output: ${{ github.workspace }}/app/trivy-results.json
+          exit-code: '0'
+          ignore-unfixed: false
+          vuln-type: 'os,library'
+          severity: 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
+
+      # Preserve security evidence even when a scan reports an error.
+      - name: Upload SBOM and vulnerability report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: novapay-container-security-reports
+          path: |
+            app/novapay-sbom.spdx.json
+            app/trivy-results.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Show logs on failure
         if: failure()
