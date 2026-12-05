@@ -1,0 +1,94 @@
+
+# Blue-Green Deployment Runbook
+
+## 1. Purpose and Scope
+
+This document defines the proposed Blue-Green deployment procedure for NovaPay. It complements the main deployment strategy by describing the release sequence, validation checks, traffic switching and rollback actions.
+
+**Design status:** Proposed target design. Kubernetes, Istio, Redis and PostgreSQL are not claimed to be deployed by this document.
+
+## 2. Environment Architecture
+
+| Component | Responsibility |
+|---|---|
+| Blue | Current stable application environment |
+| Green | Inactive environment receiving the candidate release |
+| Istio Gateway | Entry point for application traffic |
+| Istio VirtualService | Controls traffic routing |
+| Redis | Shared customer session storage |
+| PostgreSQL | Durable application and transaction data |
+
+Only one colour normally receives production traffic. Both environments must use compatible database schemas and session formats.
+
+## 3. Preconditions
+
+Before starting a deployment, confirm:
+
+- The candidate image is immutable and its digest is recorded.
+- The candidate configuration and required secrets are available.
+- Database migrations are backward-compatible with both application versions.
+- Redis health and cross-version session compatibility are verified.
+- Active and inactive environment versions and pod health are recorded.
+- Smoke tests and synthetic payment tests use synthetic data only.
+- The deployment blackout calendar and change approval are checked.
+- A rollback operator and communication channel are identified.
+
+If a precondition fails, do not begin the traffic switch.
+
+## 4. Release Procedure
+
+1. **Deploy to inactive colour:** Deploy the candidate image to Green while Blue continues serving production traffic.
+2. **Verify deployment identity:** Check every Green pod's image digest, configuration version, readiness and dependency connectivity.
+3. **Validate behaviour:** Run health checks, smoke tests and a synthetic payment flow. Verify that a session created through Blue can be read through Green.
+4. **Approve the switch:** Review test evidence, active version inventory, blackout status and approval record.
+5. **Drain and switch:** Stop sending new requests to Blue, allow existing operations to finish or enter a durable recovery state, then update the Istio VirtualService to route new traffic to Green.
+6. **Observe:** Check error rate, latency, payment success, pod health, Redis and database connectivity. Keep Blue available as the rollback target until the release is accepted.
+
+Confirm the effective route after the routing change rather than assuming that an API update proves traffic has moved.
+
+## 5. Graceful Draining and Transaction Safety
+
+- Mark old pods unready before termination so they stop receiving new work.
+- Allow ordinary in-flight HTTP requests approximately 30–60 seconds to finish.
+- Allow payment or settlement work up to 5 minutes where required. Otherwise, move it to a durable queue or recovery mechanism.
+- Set and test a termination grace period of at least 5 minutes for the proposed workload.
+- Use idempotency keys and durable transaction state.
+- Never assume a timed-out payment failed without checking its recorded state.
+- Do not reverse committed transactions during an application rollback.
+- Redis provides session continuity; PostgreSQL or the designated durable transaction store remains the source of truth for financial records.
+
+If an operation cannot finish safely, keep the old workload available or use a verified recovery path. Do not force termination merely to meet a deployment timer.
+
+## 6. Rollback
+
+Trigger rollback for failed smoke tests, critical payment-integrity issues, sustained health-check failures, image or configuration mismatch, or material error and latency regression.
+
+1. Freeze further rollout activity and alert the responsible operator.
+2. Restore the VirtualService route to the previous stable colour.
+3. Verify effective routing and stable pod readiness.
+4. Confirm payment processing and transaction state using synthetic test evidence.
+5. Preserve logs, metrics, image digests, configuration versions and change records.
+6. Investigate database compatibility separately. Application rollback does not automatically reverse schema changes.
+
+## 7. Evidence to Retain
+
+| Evidence | What it demonstrates |
+|---|---|
+| Release record | Candidate version, image digest and configuration version |
+| Pod inventory | Actual versions and readiness in both colours |
+| Test output | Health, smoke, session continuity and synthetic payment checks |
+| Routing record | Before and after traffic destinations |
+| Drain record | In-flight request and job handling |
+| Monitoring snapshot | Error rate, latency, payment success and dependency health |
+| Rollback record | Trigger, route restoration and recovery verification |
+
+## 8. Acceptance Checklist
+
+- [ ] Inactive colour deployed without interrupting active traffic.
+- [ ] Image digest and configuration verified on every candidate pod.
+- [ ] Health, smoke, session continuity and synthetic payment checks passed.
+- [ ] Database compatibility and payment recovery controls reviewed.
+- [ ] Old colour drained safely before termination.
+- [ ] Traffic switch and effective route verified.
+- [ ] Stable colour retained for rollback until acceptance.
+- [ ] Evidence recorded and architecture status labelled accurately.
