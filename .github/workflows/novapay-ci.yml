@@ -232,7 +232,7 @@ jobs:
   sonar-analysis:
     name: SonarQube Analysis
     needs: build-test
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/spring-boot-4-security-upgrade')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/spring-boot-4-security-upgrade' || github.ref == 'refs/heads/feature/zero-downtime-db-migration')
     runs-on: [self-hosted, Linux, X64, sonarqube]
 
     steps:
