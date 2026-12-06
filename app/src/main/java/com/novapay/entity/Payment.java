@@ -41,7 +41,7 @@ public class Payment {
     @Column(name = "status", nullable = false, length = 20)
     private PaymentStatus status;
 
-    @Column(name = "failure_reason", length = 255)
+    @Column(name = "failure_details", length = 255)
     private String failureReason;
 
     @Column(name = "created_at", nullable = false, updatable = false)

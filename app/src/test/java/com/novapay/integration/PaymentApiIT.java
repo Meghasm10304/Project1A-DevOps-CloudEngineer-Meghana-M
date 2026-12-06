@@ -106,7 +106,7 @@ class PaymentApiIT {
     void flywayMigrations_areAppliedSuccessfully() {
         Integer applied = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success = true", Integer.class);
-        assertThat(applied).isGreaterThanOrEqualTo(2);
+        assertThat(applied).isGreaterThanOrEqualTo(3);
     }
 
     @Test
@@ -114,6 +114,50 @@ class PaymentApiIT {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/api/v1/payments")));
+    }
+
+    @Test
+    void oldAndNewApplicationVersions_canWriteFailureReasonColumns() {
+        UUID id = UUID.randomUUID();
+
+        // Simulate an older application inserting into failure_reason.
+        jdbcTemplate.update("""
+                INSERT INTO payments (
+                    id, sender_account, receiver_account, amount,
+                    currency, status, created_at, updated_at,
+                    version, failure_reason
+                )
+                VALUES (
+                    ?, 'ACC100001', 'ACC200002', 10.00,
+                    'USD', 'FAILED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+                    0, ?
+                )
+                """, id, "Legacy application failure");
+
+        assertFailureColumnsMatch(id, "Legacy application failure");
+
+        // Simulate an older application updating failure_reason.
+        jdbcTemplate.update(
+                "UPDATE payments SET failure_reason = ? WHERE id = ?",
+                "Updated by legacy application", id);
+
+        assertFailureColumnsMatch(id, "Updated by legacy application");
+
+        // Simulate a newer application updating failure_details.
+        jdbcTemplate.update(
+                "UPDATE payments SET failure_details = ? WHERE id = ?",
+                "Updated by modern application", id);
+
+        assertFailureColumnsMatch(id, "Updated by modern application");
+    }
+
+    private void assertFailureColumnsMatch(UUID id, String expected) {
+        var columns = jdbcTemplate.queryForMap(
+                "SELECT failure_reason, failure_details FROM payments WHERE id = ?",
+                id);
+
+        assertThat(columns.get("failure_reason")).isEqualTo(expected);
+        assertThat(columns.get("failure_details")).isEqualTo(expected);
     }
 
     // ---------- payment lifecycle ----------
@@ -169,6 +213,15 @@ class PaymentApiIT {
 
         mockMvc.perform(get(BASE + "/" + id))
                 .andExpect(jsonPath("$.failureReason").value("Insufficient funds (simulated)"));
+
+        var columns = jdbcTemplate.queryForMap(
+                "SELECT failure_reason, failure_details FROM payments WHERE id = ?",
+                UUID.fromString(id));
+
+        assertThat(columns.get("failure_reason"))
+                .isEqualTo("Insufficient funds (simulated)");
+        assertThat(columns.get("failure_details"))
+                .isEqualTo("Insufficient funds (simulated)");
     }
 
     // ---------- history / pagination ----------

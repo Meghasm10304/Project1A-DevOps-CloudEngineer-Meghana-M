@@ -20,8 +20,8 @@
 - [x] Day 2: Pipeline Architecture Design
 - [x] Day 3: Pipeline Stage Deep-Dive
 - [x] Day 4: Deployment Strategies
-- [ ] Day 5: Compliance Gates
-- [ ] Day 6: Database Migration Strategy
+- [x] Day 5: Compliance Gates
+- [x] Day 6: Database Migration Strategy
 - [ ] Day 7: Environment Promotion Workflow
 - [ ] Day 8: Rollback Specification
 - [ ] Day 9: Runbook & Incident Playbook
