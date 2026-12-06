@@ -49,8 +49,8 @@ Analyze source code for security vulnerabilities, coding defects, and maintainab
 ## Implementation Status
 
 - SonarQube analysis is implemented through the `sonar-analysis` job, using the self-hosted runner labelled `sonarqube` and Maven scanner plugin 5.2.0.4988.
-- The job depends on `build-test` and runs only on pushes to `main` or `fix/spring-boot-4-security-upgrade`.
-- The current `feature/zero-downtime-db-migration` branch does not satisfy that condition, so this branch's workflow does not run SonarQube analysis.
+- The job depends on `build-test` and runs on pushes to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`.
+- The feature-branch condition was added so the active database-migration work receives the same SonarQube analysis; it still requires the configured self-hosted runner and SonarQube secrets to be available.
 - The documented Critical/High/debt thresholds are design requirements; do not assume each is enforced unless the SonarQube quality-gate configuration is verified.
 
 ## SLA
