@@ -20,6 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -158,6 +159,40 @@ class PaymentApiIT {
 
         assertThat(columns.get("failure_reason")).isEqualTo(expected);
         assertThat(columns.get("failure_details")).isEqualTo(expected);
+    }
+
+    @Test
+    void compatibilityTrigger_handlesNullAndRejectsConflictingDualWrites() {
+        UUID id = UUID.randomUUID();
+
+        jdbcTemplate.update("""
+                INSERT INTO payments (
+                    id, sender_account, receiver_account, amount,
+                    currency, status, created_at, updated_at,
+                    version, failure_reason
+                )
+                VALUES (
+                    ?, 'ACC100001', 'ACC200002', 10.00,
+                    'USD', 'FAILED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+                    0, ?
+                )
+                """, id, "Initial legacy failure");
+
+        // Clearing the legacy column must clear its replacement as well.
+        jdbcTemplate.update(
+                "UPDATE payments SET failure_reason = NULL WHERE id = ?", id);
+        assertFailureColumnsMatch(id, null);
+
+        // A caller must not be able to write contradictory values to both columns.
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                UPDATE payments
+                SET failure_reason = ?, failure_details = ?
+                WHERE id = ?
+                """, "Legacy value", "Different new value", id))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+
+        // The rejected statement must leave the previously consistent row unchanged.
+        assertFailureColumnsMatch(id, null);
     }
 
     // ---------- payment lifecycle ----------
