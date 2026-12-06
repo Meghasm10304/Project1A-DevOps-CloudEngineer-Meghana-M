@@ -1,7 +1,12 @@
 # Research Notes - Day 1
 
 ## 1. RBI Master Direction – IT Governance Framework (Sections 4–7)
-**Source:** [Master Direction on Information Technology Governance, Risk, Controls and Assurance Practices](https://www.rbi.org.in/scripts/BS_ViewMasDirections.aspx?id=12562#CHI)
+**Assessment reference:** [RBI Master Direction on Information Technology Governance, Risk, Controls and Assurance Practices](https://www.rbi.org.in/scripts/BS_ViewMasDirections.aspx?id=12562#CHI) — the 2023 framework sections requested by the assessment are summarised below.
+
+**Current-regulation caveat (checked 6 December 2026):** RBI has since issued separate 2026 Cybersecurity, Technology: Risk, Resilience and Assurance Framework Directions for Commercial Banks and Payments Banks, dated 31 July 2026 and effective immediately. The Commercial Banks Directions expressly exclude Small Finance Banks, Payments Banks and Local Area Banks; Payments Banks have a separate instrument. NovaPay is fictional and its regulated-entity category is not specified, so this project must not assume that one 2026 instrument applies. Treat the 2023 Sections 4–7 material below as the assessment's historical study reference, and validate the applicable current RBI directions against the intended entity category before making a regulatory-compliance claim.
+
+- [RBI 2026 Commercial Banks Directions](https://rbi.org.in/scripts/BS_ViewMasDirections.aspx?id=13643)
+- [RBI 2026 Payments Banks Directions](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13625)
 
 ### Section 4: IT Governance Framework
 
@@ -61,15 +66,15 @@ These requirements establish the governance and accountability expected around t
   - *Pipeline Implementation:* SAST Gate (SonarQube) to enforce secure coding standards.
 - **Req 6.3 (Security Vulnerabilities):** Vulnerabilities must be identified and patched.
   - *Pipeline Implementation:* Dependency & Container Scanning (Trivy) to block critical CVEs.
-- **Req 6.4 (Public-Facing Web App Protection):** Web apps must be protected from attacks.
-  - *Pipeline Implementation:* DAST Gate (OWASP ZAP) to test for runtime vulnerabilities.
+- **Req 6.4 (Public-Facing Web Applications):** Public-facing web applications require protection against web-based attacks; applicable controls include automated detection/prevention and payment-page script controls.
+  - *Pipeline Implementation:* OWASP ZAP DAST is a proposed testing control, not a substitute for the required production protection mechanisms.
 - **Req 6.5 (Change Management Processes):** Changes must be managed securely.
   - *Pipeline Implementation:* Dual Approval Gates and strict branch protection rules.
 
 - **Req 10.2 (Audit Log Recording):** Logs must support forensic analysis.
   - *Pipeline Implementation:* Immutable audit logs for all pipeline stages and deployments.
-- **Req 11.3 (Regular Testing):** Vulnerabilities must be regularly identified.
-  - *Pipeline Implementation:* Automated SAST/DAST runs on every commit (Continuous Testing).
+- **Req 11.3 (Regular Testing):** Internal and external vulnerability scans and penetration testing are required at defined frequencies and after significant changes, as applicable to the requirement.
+  - *Pipeline Implementation:* Risk-based, scheduled and change-triggered security testing can support this control. The current NovaPay workflow does not implement ZAP DAST, and no claim is made that all PCI testing obligations are met.
 
 
 ## 3. DORA Delivery Performance Metrics
