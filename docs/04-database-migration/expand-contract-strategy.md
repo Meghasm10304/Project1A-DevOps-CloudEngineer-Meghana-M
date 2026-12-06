@@ -98,9 +98,49 @@ A production-oriented backfill should:
 Batch size and pause duration must be selected through measurement,
 not assumed to be universally safe.
 
-See `sql/V002_backfill_example.sql` for an illustrative PostgreSQL example.
+### Illustrative starting profile (not a production tuning claim)
 
-## 5. Governance and rollback
+The example procedure defaults to 500 rows per batch and a 100 ms pause.
+These are demonstration defaults only. Start with a small batch in a
+representative non-production environment, record rows/second, transaction
+duration, lock waits, CPU, I/O, query latency and replication lag, then
+increase gradually only while the agreed service guardrails remain healthy.
+Reduce the batch or increase the pause when latency or lock pressure rises.
+The example is single-worker and deliberately does not use `SKIP LOCKED`;
+a worker that skips temporarily locked rows could otherwise report no work
+while mismatches remain. A separate final consistency query is mandatory.
+
+The example uses a bounded update, an `IS DISTINCT FROM` predicate and
+independent batch commits. The predicate makes retries idempotent: completed
+rows are not rewritten. `IS DISTINCT FROM` also handles NULL transitions.
+The procedure must be invoked by a top-level `CALL`, not inside a caller
+transaction, because it commits between batches. The sample's `ctid` is
+used only to identify rows within one statement; it is not a durable cursor
+or a progress checkpoint. For resumable production work, persist a stable
+key-range/checkpoint and record batch outcomes.
+
+See `sql/V002_backfill_example.sql` for the illustrative PostgreSQL example.
+
+## 5. ACID and data-integrity considerations
+
+- **Atomicity:** Each backfill batch commits independently. A failed batch
+  rolls back as a unit; previously committed batches remain complete and
+  can be safely revisited by the idempotent predicate.
+- **Consistency:** The compatibility trigger keeps both columns aligned
+  for supported legacy and updated writes. Conflicting dual writes are
+  rejected rather than silently choosing a value.
+- **Isolation:** PostgreSQL row locks protect rows being updated. Keep
+  batches bounded, monitor lock waits and avoid holding one transaction
+  open for the entire table.
+- **Durability:** A successful batch commit is durable under the database's
+  configured durability and recovery settings. Backup/PITR readiness and
+  restore verification remain operational prerequisites, not properties
+  provided by the migration SQL itself.
+
+Do not disable constraints or triggers as a shortcut during the migration.
+The backfill and application writes must preserve the same data invariants.
+
+## 6. Governance and rollback
 
 The migration requires a reviewed change plan, a recoverable backup
 or approved recovery mechanism, monitoring and a named DBA.
@@ -116,7 +156,23 @@ a separate database recovery plan.
 
 See `migration-runbook.md` for operational procedures.
 
-## 6. PostgreSQL tooling
+## 7. Online migration tool selection
+
+| Tool | Database fit | Decision for NovaPay |
+|---|---|---|
+| pgroll | PostgreSQL online schema migration | Candidate for a controlled proof of concept; not installed, configured or validated in this repository |
+| gh-ost | MySQL online schema migration | Not selected; it is not a PostgreSQL migration tool |
+| pt-online-schema-change | MySQL online schema change | Not selected; it is not a PostgreSQL migration tool |
+| Native PostgreSQL DDL + expand-contract | PostgreSQL | Current demonstration approach; operational impact still depends on the exact DDL, table size, indexes, locks and PostgreSQL version |
+
+Before adopting pgroll, the DBA must verify the supported PostgreSQL version,
+DDL operation compatibility, migration lifecycle, application compatibility,
+permissions, observability, failure recovery and rollback behaviour against
+the exact production schema. Run a disposable-database proof of concept and
+measure lock duration and query impact. Do not treat tool selection or a
+configuration example as evidence of a successful production migration.
+
+## 8. PostgreSQL tooling
 
 pgroll is a candidate for evaluating PostgreSQL online schema changes.
 It has not been implemented or validated in this project.
@@ -124,7 +180,7 @@ It has not been implemented or validated in this project.
 gh-ost and pt-online-schema-change are primarily MySQL-oriented tools
 and should not be presented as PostgreSQL migration tools.
 
-## 7. Implementation status
+## 9. Implementation status
 
 | Capability | Status |
 |---|---|
@@ -135,14 +191,14 @@ and should not be presented as PostgreSQL migration tools.
 | Existing-schema migration test | Implemented |
 | SQL compatibility tests | Implemented |
 | Standalone compatibility matrix | Documented |
-| Illustrative batched backfill | Documented as SQL example |
+| Illustrative batched backfill | Documented as SQL example; not load-tested |
 | DBA governance and rollback runbook | Documented |
 | Large-table performance validation | Not demonstrated |
 | Two independent application versions running together | Not demonstrated |
 | pgroll execution | Not implemented |
 | Contract migration execution | Deferred |
 
-## 8. Acceptance criteria
+## 10. Acceptance criteria
 
 - Expand, migrate and contract are separate phases.
 - The old column remains available during compatibility.
