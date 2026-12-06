@@ -2,12 +2,12 @@
 --
 -- Preconditions:
 -- 1. The nullable failure_details column already exists.
--- 2. The migration has been approved.
--- 3. A baseline backup/recovery plan exists.
+-- 2. The compatibility trigger is installed and verified.
+-- 3. The migration has been approved and a recovery plan exists.
 --
 -- Run this using psql with CALL executed outside an explicit transaction.
--- Tune batch size and pause duration after measuring database behaviour.
--- This example is not the production Flyway V3 migration.
+-- Tune batch size and pause duration only after measuring database behaviour.
+-- This is NOT the production Flyway V3 migration and has NOT been run at 100M rows.
 
 CREATE OR REPLACE PROCEDURE backfill_payment_failure_details(
     p_batch_size INTEGER DEFAULT 500,
@@ -23,6 +23,8 @@ BEGIN
     END IF;
 
     LOOP
+        -- Select a bounded, deterministic batch. SKIP LOCKED allows multiple
+        -- workers to avoid waiting on rows currently claimed by another worker.
         UPDATE payments AS p
         SET failure_details = p.failure_reason
         WHERE p.ctid IN (
@@ -30,14 +32,17 @@ BEGIN
             FROM payments AS candidate
             WHERE candidate.failure_details
                   IS DISTINCT FROM candidate.failure_reason
+            ORDER BY candidate.id
             LIMIT p_batch_size
+            FOR UPDATE SKIP LOCKED
         );
 
         GET DIAGNOSTICS v_rows = ROW_COUNT;
 
         RAISE NOTICE 'Backfill batch updated % rows', v_rows;
 
-        -- Commit each batch so locks are not held for the entire backfill.
+        -- A procedure may commit between batches when CALL is top-level.
+        -- Each batch is its own transaction; do not wrap CALL in BEGIN/COMMIT.
         COMMIT;
 
         EXIT WHEN v_rows = 0;
@@ -53,5 +58,8 @@ $$;
 -- Execute as a top-level CALL, not inside BEGIN/COMMIT:
 CALL backfill_payment_failure_details(500, 0.1);
 
--- Remove the temporary procedure after successful validation.
+-- Validate before removing the temporary procedure:
+-- SELECT count(*) FROM payments
+-- WHERE failure_details IS DISTINCT FROM failure_reason;
+
 DROP PROCEDURE backfill_payment_failure_details(INTEGER, DOUBLE PRECISION);
