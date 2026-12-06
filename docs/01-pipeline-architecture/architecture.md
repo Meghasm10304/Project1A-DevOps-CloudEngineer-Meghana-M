@@ -63,11 +63,11 @@ The target-state flow above is not the same as the workflow currently implemente
 
 1. **`build-test`** runs `mvn -B -ntp clean verify`. Unit tests, PostgreSQL Testcontainers integration tests, database migration tests and JaCoCo checks all run inside this job. It uploads test/coverage inputs and the application JAR.
 2. **`docker-smoke`** starts only after `build-test` succeeds. It builds and starts the Docker Compose application, checks readiness and application info, submits a synthetic payment, generates an SPDX JSON SBOM with Syft, and runs Trivy in non-blocking baseline mode. Its SBOM and vulnerability-report artifact is retained for 30 days.
-3. **`sonar-analysis`** also depends on `build-test`, so it can run alongside `docker-smoke`. Its condition permits only push events to `main` and `fix/spring-boot-4-security-upgrade`; it does not run for `feature/zero-downtime-db-migration`.
+3. **`sonar-analysis`** also depends on `build-test`, so it can run alongside `docker-smoke`. Its condition permits push events to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`. The active database-migration feature branch is included so its changes receive SAST analysis; the job still depends on the self-hosted SonarQube runner and repository secrets.
 4. **`policy-gate`** has no `needs` dependency and therefore runs independently. It validates policy code/manifests and produces schema-validated JSON audit evidence, retained for 90 days. It does not wait for the Docker or Sonar job.
 5. There is currently **no ZAP DAST job and no automated deployment job**. The policy result is not consumed by a deployment job in this workflow.
 
-Consequently, Stage 5 integration tests execute during the build job, before the Docker smoke/security job; they do not execute after the container scan as the target-state diagram suggests. Stages 3 and 4 are only parallel on runs where the Sonar job's branch/event condition is satisfied. The diagram remains a target-state architecture, not a literal rendering of the current workflow DAG.
+Consequently, Stage 5 integration tests execute during the build job, before the Docker smoke/security job; they do not execute after the container scan as the target-state diagram suggests. Stages 3 and 4 can run in parallel on pushes to the three branches allowed by the Sonar job's condition. The diagram remains a target-state architecture, not a literal rendering of the current workflow DAG.
 
 ### 2.4 Key design principles
 
