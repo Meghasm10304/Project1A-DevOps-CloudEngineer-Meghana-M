@@ -23,8 +23,9 @@ BEGIN
     END IF;
 
     LOOP
-        -- Select a bounded, deterministic batch. SKIP LOCKED allows multiple
-        -- workers to avoid waiting on rows currently claimed by another worker.
+        -- Select a bounded, deterministic batch. This example is intentionally
+        -- single-worker: UPDATE acquires row locks and waits rather than silently
+        -- skipping locked rows and reporting a false "complete" result.
         UPDATE payments AS p
         SET failure_details = p.failure_reason
         WHERE p.ctid IN (
@@ -34,7 +35,6 @@ BEGIN
                   IS DISTINCT FROM candidate.failure_reason
             ORDER BY candidate.id
             LIMIT p_batch_size
-            FOR UPDATE SKIP LOCKED
         );
 
         GET DIAGNOSTICS v_rows = ROW_COUNT;
