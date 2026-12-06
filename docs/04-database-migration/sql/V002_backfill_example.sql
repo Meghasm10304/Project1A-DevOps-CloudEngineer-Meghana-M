@@ -35,6 +35,7 @@ BEGIN
                   IS DISTINCT FROM candidate.failure_reason
             ORDER BY candidate.id
             LIMIT p_batch_size
+            FOR UPDATE
         );
 
         GET DIAGNOSTICS v_rows = ROW_COUNT;
