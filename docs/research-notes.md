@@ -66,15 +66,15 @@ These requirements establish the governance and accountability expected around t
   - *Pipeline Implementation:* SAST Gate (SonarQube) to enforce secure coding standards.
 - **Req 6.3 (Security Vulnerabilities):** Vulnerabilities must be identified and patched.
   - *Pipeline Implementation:* Dependency & Container Scanning (Trivy) to block critical CVEs.
-- **Req 6.4 (Public-Facing Web Applications):** Public-facing web applications require protection against web-based attacks; applicable controls include automated detection/prevention and payment-page script controls.
-  - *Pipeline Implementation:* OWASP ZAP DAST is a proposed testing control, not a substitute for the required production protection mechanisms.
+- **Req 6.4 (Public-Facing Web Applications):** Requirement 6.4.2 calls for an automated technical solution to detect and prevent web-based attacks; 6.4.3 addresses management and authorisation of payment-page scripts, including detection of unauthorised changes and tampering.
+  - *Pipeline Implementation:* OWASP ZAP DAST is a proposed assessment tool, not a substitute for the automated production protection and payment-page script controls required by the applicable scope.
 - **Req 6.5 (Change Management Processes):** Changes must be managed securely.
   - *Pipeline Implementation:* Dual Approval Gates and strict branch protection rules.
 
 - **Req 10.2 (Audit Log Recording):** Logs must support forensic analysis.
   - *Pipeline Implementation:* Immutable audit logs for all pipeline stages and deployments.
-- **Req 11.3 (Regular Testing):** Internal and external vulnerability scans and penetration testing are required at defined frequencies and after significant changes, as applicable to the requirement.
-  - *Pipeline Implementation:* Risk-based, scheduled and change-triggered security testing can support this control. The current NovaPay workflow does not implement ZAP DAST, and no claim is made that all PCI testing obligations are met.
+- **Req 11.3 (Regular Testing):** Internal and external vulnerability scans, and penetration testing, are required at the frequencies and after significant changes specified by the applicable sub-requirements (including 11.3.1 and 11.3.2).
+  - *Pipeline Implementation:* Scheduled and change-triggered security testing can support this control. The current NovaPay workflow does not implement ZAP DAST or the complete PCI vulnerability-scanning and penetration-testing programme; no claim is made that all PCI testing obligations are met.
 
 
 ## 3. DORA Delivery Performance Metrics
