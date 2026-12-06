@@ -6,6 +6,7 @@ on:
     branches: 
       - main
       - fix/spring-boot-4-security-upgrade
+      - feature/zero-downtime-db-migration
     paths:
       - 'app/**'
       - 'k8s/novapay/**'
