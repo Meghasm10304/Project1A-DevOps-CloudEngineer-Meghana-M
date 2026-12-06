@@ -7,11 +7,12 @@ Verify that the application integrates correctly with its database and that API 
 ## Tools
 | Tool | Purpose |
 |---|---|
-| Pact | Consumer-driven API contract testing |
-| Docker Compose | Isolated application and database test environment |
-| GitHub Actions | Automate integration tests |
+| Maven + JUnit | Run unit and integration tests |
+| Testcontainers + PostgreSQL | Provide an isolated PostgreSQL integration-test database |
+| GitHub Actions | Run validation and retain test reports |
+| Pact (planned) | Consumer-driven API contract testing; not currently implemented |
 
-**Why these tools?** Pact verifies API compatibility, while Docker Compose provides a repeatable test environment without requiring a Kubernetes cluster.
+**Why these tools?** Maven, JUnit and Testcontainers are used by the current application test suite to validate the API and PostgreSQL migrations. Pact is retained as a planned extension for consumer-driven contract verification.
 
 ## Inputs
 - Application source code and Git commit SHA.
@@ -53,9 +54,11 @@ Planned extensions: Pact consumer/provider verification and an agreed API perfor
 - Block release progression if required contract evidence is unavailable.
 
 ## Output
-- Integration and contract test results.
-- JUnit test reports.
-- Pact verification results.
+- Unit and PostgreSQL integration-test results.
+- Surefire and Failsafe JUnit reports.
+- JaCoCo coverage report.
+- Database migration integration-test results.
+- Pact verification results only after Pact is implemented.
 
 ## Implementation Status
 
