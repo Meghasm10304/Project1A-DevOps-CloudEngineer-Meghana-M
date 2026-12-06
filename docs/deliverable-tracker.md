@@ -12,7 +12,7 @@ This tracker separates design/documentation, implementation, validation and reta
 |---|---|---|---|
 | Day 1 | Research foundation | Documentation complete; source verification remains a final-review task | Research notes cover RBI, PCI DSS, DORA and learning resources. The TechWorld with Nana CI/CD video is recorded as watched. Confirm applicability of regulatory directions against the relevant regulated-entity category before making compliance claims. |
 | Day 2 | D1 — Pipeline architecture | Architecture documented; implementation partial | Eight-stage target-state flow and editable diagram are documented. Actual workflow DAG and implementation gaps are recorded separately. |
-| Day 3 | D1 — Stage specifications and CI | Specifications documented; CI implementation partial | GitHub Actions builds/tests, Docker smoke/security baseline, Sonar branch-limited analysis and OPA policy job exist. DAST and automated deployment are not implemented. |
+| Day 3 | D1 — Stage specifications and CI | Specifications documented; CI implementation partial | GitHub Actions builds/tests, Docker smoke/security baseline, SonarQube analysis for main, the Spring Boot fix branch and the active database-migration feature branch, plus the independent OPA policy job, exist. DAST and automated deployment are not implemented. |
 | Day 4 | D2 — Deployment strategies | Design documented; local Blue-Green demonstration partial | Blue-Green/Canary, Istio, Redis and statistical validation are specified. Local Minikube Blue/Green and manual selector rollback are demonstrated; production traffic management is not. |
 | Day 5 | D3 — Compliance gates | Policy implementation partial | OPA/Rego evaluation, tests, manifest checks and JSON audit evidence are implemented in CI. Cosign, cluster admission enforcement and authenticated independent approval are not implemented. |
 | Day 6 | D4 — Database migration | Strategy and examples documented; application migration partially implemented | Expand-contract strategy and V1–V3 migration work are present. Illustrative large-table backfill, 100M+ row performance testing and end-to-end production rollback are not validated. |
@@ -21,9 +21,9 @@ This tracker separates design/documentation, implementation, validation and reta
 
 ### D1 — Pipeline Architecture and CI/CD
 - **Design:** Eight stages, stage inputs/outputs, gates, failure paths, target timings and tool rationale documented.
-- **Implementation:** Maven build/test, Docker smoke test, Syft SBOM, non-blocking Trivy baseline, branch-limited SonarQube analysis and independent OPA policy job implemented.
+- **Implementation:** Maven build/test, Docker smoke test, Syft SBOM, non-blocking Trivy baseline, branch-scoped SonarQube analysis (including the active feature branch) and independent OPA policy job implemented.
 - **Validation:** Maven `clean verify` passed with 59 tests (45 unit, 14 integration). Docker smoke and OPA validation have been exercised.
-- **Gaps:** Trivy thresholds are not blocking; Sonar does not run on this feature branch; DAST and automated deployment are absent; actual repository branch-protection settings are not established by workflow YAML.
+- **Gaps:** Trivy thresholds are not blocking; Sonar requires the self-hosted runner and configured secrets on this feature branch; DAST and automated deployment are absent; actual repository branch-protection settings are not established by workflow YAML.
 
 ### D2 — Deployment Strategies
 - **Design:** Blue-Green and Canary strategies, traffic progression, draining, metrics and rollback conditions documented.
