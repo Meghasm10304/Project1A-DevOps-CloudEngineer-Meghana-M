@@ -40,8 +40,8 @@ This tracker separates design/documentation, implementation, validation and reta
 ### D4 — Database Migration Strategy
 - **Design:** PostgreSQL expand-contract, compatibility matrix, backfill approach, tool comparison and operational runbook documented.
 - **Implementation:** V1–V3 migrations and compatibility changes are present in the application.
-- **Validation:** Database-backed integration tests pass against PostgreSQL Testcontainers.
-- **Gaps:** Illustrative batch backfill and contract/rollback procedures are not demonstrated against a 100M+ row dataset; no production-like load, lock-impact or end-to-end rollback test is claimed.
+- **Validation:** PostgreSQL Testcontainers integration tests pass in GitHub Actions. Run #22 completed 45 unit tests and 15 integration tests (60 total), including coverage for NULL synchronization and rejection of conflicting dual-column writes. The batch example is documented with bounded batches, per-batch commits, throttling, idempotent predicates and a final consistency check.
+- **Gaps:** The batched procedure has not been executed or load-tested; no 100M+ row benchmark, production-like lock/latency exercise, independent two-version rollout, pgroll proof of concept, contract execution or end-to-end database rollback is claimed. The contract SQL remains a non-applied reference.
 
 ## Evidence checklist
 
