@@ -1,6 +1,5 @@
 # Project1A - DevOps & Cloud Engineer: Zero-Downtime CI/CD Pipeline
 
-**Name:** Meghana M  
 **Track:** DevOps & Cloud Engineer  
 **Project:** Zero-Downtime CI/CD Pipeline with Compliance Gates for Banking Applications  
 **Institution:** Zetheta Algorithms Private Limited
@@ -21,9 +20,9 @@ This repository is being developed progressively against the 15-day assessment. 
 
 ## Current implementation evidence
 
-- Maven `clean verify` was reported passing with 59 tests: 45 unit tests and 14 PostgreSQL integration tests.
+- GitHub Actions Run #22 completed successfully: 60 tests passed (45 unit tests and 15 PostgreSQL integration tests).
 - GitHub Actions workflow includes Build and Test, Docker Build/Smoke/Security, OPA Policy Gate and SonarQube Analysis jobs.
-- Workflow run [#21](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/actions/runs/47674215145), triggered by commit [c553a87](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/commit/c553a8764a3c604b65e46e250bd214965ef47ae7), completed successfully for all four jobs. Later documentation-only commits were not covered by that run.
+- Latest workflow run [#22](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/actions/runs/47675695792) completed successfully for all four jobs: Build and Test, Docker Build/Smoke/Security, OPA Policy Gate and SonarQube Analysis.
 - Trivy is currently configured as a non-blocking baseline scan (`exit-code: 0`); a successful job is not evidence of zero vulnerabilities.
 - Local Minikube Blue-Green behavior has been demonstrated, but production traffic management and sustained-load zero-downtime behavior have not been proven.
 - Database migration integration tests exist, but large-table backfill performance and production rollback have not been demonstrated.
