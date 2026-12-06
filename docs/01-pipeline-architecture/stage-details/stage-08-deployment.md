@@ -60,8 +60,16 @@ Deploy NovaPay using GitOps practices, progressively route production traffic, a
 - Deployment health and monitoring metrics.
 - Rollback or promotion records.
 
+## Implementation Status
+
+- A local Minikube blue-green demonstrator is implemented in namespace `novapay-demo`, with separate Blue and Green application Deployments and a shared PostgreSQL StatefulSet/PVC.
+- A synthetic payment was created through Blue and read through Green; the Service selector was manually switched and rollback to Blue was tested.
+- Green has a separate `green-v2` image/release-metadata demonstration. Traffic switching is a manual Kubernetes Service selector update.
+- This is not an Istio/Argo CD production rollout. Redis-backed sessions, canary progression, statistical analysis, automated traffic switching/rollback, Prometheus SLO evaluation and sustained-load zero-downtime testing are not implemented.
+- No production zero-downtime guarantee is claimed.
+
 ## SLA
-Approximately 5 minutes, depending on deployment and verification time.
+Design target: approximately 5 minutes, depending on deployment and verification time. This is not a measured or enforced CI SLA.
 
 ## Audit Evidence
 Git SHA, image digest, GitOps commit, ArgoCD synchronization status, Istio traffic configuration, test results, monitoring metrics, rollback records, and workflow run ID.

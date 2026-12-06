@@ -51,8 +51,14 @@ Test the running NovaPay application for security vulnerabilities that may only 
 - Identified vulnerabilities and severity levels.
 - Documented false-positive decisions.
 
+## Implementation Status
+
+- OWASP ZAP is selected in the target design but is not configured in the inspected GitHub Actions workflow.
+- There is no automated isolated staging deployment, authenticated ZAP scan, OpenAPI-driven ZAP scan or Critical/High DAST gate in the current pipeline.
+- The ten-minute value below is a design estimate, not an executed or enforced CI SLA.
+
 ## SLA
-Approximately 10 minutes, depending on application size and scan configuration.
+Design target: approximately 10 minutes, depending on application size and scan configuration. This is not a measured or enforced CI SLA.
 
 ## Audit Evidence
 Git SHA, staging URL, scan configuration, ZAP report, vulnerability findings, approved exceptions, and workflow run ID.

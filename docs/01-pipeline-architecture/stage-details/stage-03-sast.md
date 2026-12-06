@@ -46,8 +46,15 @@ Analyze source code for security vulnerabilities, coding defects, and maintainab
 - Vulnerability and code-quality findings.
 - Quality gate result.
 
+## Implementation Status
+
+- SonarQube analysis is implemented through the `sonar-analysis` job, using the self-hosted runner labelled `sonarqube` and Maven scanner plugin 5.2.0.4988.
+- The job depends on `build-test` and runs only on pushes to `main` or `fix/spring-boot-4-security-upgrade`.
+- The current `feature/zero-downtime-db-migration` branch does not satisfy that condition, so this branch's workflow does not run SonarQube analysis.
+- The documented Critical/High/debt thresholds are design requirements; do not assume each is enforced unless the SonarQube quality-gate configuration is verified.
+
 ## SLA
-Approximately 2 minutes, depending on project size and analysis server availability.
+Design target: approximately 2 minutes, depending on project size and analysis server availability. This is not a measured or enforced CI SLA.
 
 ## Audit Evidence
 Commit SHA, SonarQube analysis report, quality gate result, identified findings, and workflow run ID.

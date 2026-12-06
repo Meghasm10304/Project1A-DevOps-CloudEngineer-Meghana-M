@@ -72,19 +72,20 @@ These requirements establish the governance and accountability expected around t
   - *Pipeline Implementation:* Automated SAST/DAST runs on every commit (Continuous Testing).
 
 
-## 3. DORA Metrics (Elite Performance)
+## 3. DORA Delivery Performance Metrics
 **Source:** [2024 DORA Accelerate State of DevOps Report](https://dora.dev/research/2024/dora-report/2024-dora-accelerate-state-of-devops-report.pdf)
 
-The DORA report identifies four key metrics that predict high performance. For NovaPay, we target **Elite** performance levels:
+The 2024 report's elite-performance comparison uses four delivery metrics: deployment frequency, change lead time, change failure rate and failed deployment recovery time. DORA's current software-delivery performance model uses five metrics; it adds deployment rework rate. Keep the report's four-metric comparison distinct from the current five-metric model.
 
-| Metric | Elite Target | Definition |
-| :--- | :--- | :--- |
-| **Deployment Frequency** | On Demand | Multiple deployments per day |
-| **Change Lead Time** | Less than 1 day | Time from commit to successful production deployment |
-| **Change Failure Rate** | Less than 5% | Percentage of deployments causing failures in production |
-| **Failed Deployment Recovery Time** | Less than 1 hour | Time to restore service after a failure (MTTR) |
+| Metric | What it measures |
+|---|---|
+| Deployment frequency | How often an organisation successfully releases to production |
+| Change lead time | Time from a code change being committed to that change running in production |
+| Change failure rate | Proportion of deployments that cause a failure requiring immediate intervention |
+| Failed deployment recovery time | Time required to restore service after a deployment failure |
+| Deployment rework rate (current model) | Proportion of deployments that are unplanned rework caused by a production incident |
 
-*Note: The report highlights that Elite performers are 127x faster in lead time and have an 182x lower change failure rate compared to Low performers.*
+These are delivery-performance measures, not proof of NovaPay performance. Any numeric target in the project is a proposed objective until measured from reliable deployment and incident data.
 
 
 ## Day 2: Pipeline Architecture Design
@@ -116,9 +117,9 @@ The DORA report identifies four key metrics that predict high performance. For N
     *   *Cons:* Can be resource-intensive on very large images.
     *   *Verdict:* **Chosen for NovaPay** due to its broad coverage and ease of integration with Kubernetes.
 *   **Grype:**
-    *   *Pros:* Focused specifically on vulnerability matching and SBOM generation. Very fast.
-    *   *Cons:* Less focused on configuration scanning.
-    *   *Verdict:* Good alternative, but Trivy provides a more complete "security gate" for the pipeline.
+    *   *Pros:* Focused vulnerability matching against software inventories.
+    *   *Cons:* It is a vulnerability scanner, not the SBOM generator in this design.
+    *   *Verdict:* A viable alternative scanner. Syft is used separately to generate the SPDX SBOM.
 
 ### 5. OPA (Open Policy Agent) & Rego
 *   **What is OPA?** A general-purpose policy engine that unifies policy enforcement across the stack.
@@ -132,3 +133,31 @@ The DORA report identifies four key metrics that predict high performance. For N
     *   *Security Failures:* Pipeline stops immediately; Developer notified.
     *   *Compliance Failures:* Deployment rejected; CISO alerted.
     *   *Deployment Failures:* Auto-rollback triggered; SRE On-Call alerted.
+
+
+## Learning Resources and Completed Learning Activity
+
+### D1 — Pipeline Architecture and CI/CD
+1. [GitHub Actions documentation](https://docs.github.com/en/actions)
+2. [SonarQube documentation](https://docs.sonarsource.com/sonarqube/)
+3. [Trivy documentation](https://trivy.dev/latest/)
+4. [Open Policy Agent documentation](https://www.openpolicyagent.org/docs/latest/)
+
+**Completed learning activity:** Watched [TechWorld with Nana — CI/CD Explained in 5 Minutes](https://www.youtube.com/watch?v=ddDJxFnv-qs).
+
+### D2 — Deployment Strategies
+1. [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
+2. [Istio traffic management](https://istio.io/latest/docs/concepts/traffic-management/)
+3. [Argo Rollouts documentation](https://argo-rollouts.readthedocs.io/en/stable/)
+
+### D3 — Compliance Gates
+1. [PCI Security Standards Council — Document Library](https://www.pcisecuritystandards.org/document_library/)
+2. [OWASP ZAP documentation](https://www.zaproxy.org/docs/)
+3. [Open Policy Agent documentation](https://www.openpolicyagent.org/docs/latest/)
+4. [Trivy documentation](https://trivy.dev/latest/)
+
+### D4 — Database Migration Strategy
+1. [PostgreSQL documentation](https://www.postgresql.org/docs/current/)
+2. [pgroll project documentation](https://github.com/xataio/pgroll)
+3. [gh-ost project documentation](https://github.com/github/gh-ost) — MySQL-specific; included for comparison, not as a PostgreSQL tool.
+4. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)

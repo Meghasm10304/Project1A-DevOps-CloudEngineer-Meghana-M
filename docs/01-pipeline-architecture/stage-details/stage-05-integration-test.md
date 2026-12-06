@@ -17,15 +17,18 @@ Verify that the application integrates correctly with its database and that API 
 - Application source code and Git commit SHA.
 - Application configuration and API specifications.
 - PostgreSQL database configuration and migration scripts.
-- Consumer and provider Pact contract files.
+- Planned extension: consumer and provider Pact contract files, when contract testing is implemented.
 - Agreed API performance baseline and test configuration.
 
 ## Process
-1. Start the application and PostgreSQL using Docker Compose.
-2. Run database integration tests.
-3. Execute Pact consumer and provider contract tests.
-4. Validate API compatibility and expected responses.
-5. Publish test reports.
+1. Run `mvn -B -ntp clean verify` in the application build.
+2. Execute unit tests and PostgreSQL Testcontainers integration tests.
+3. Validate database migrations against the PostgreSQL test database.
+4. Generate Surefire/Failsafe and JaCoCo reports.
+5. Upload test and coverage reports as CI artifacts.
+
+Planned extensions: Pact consumer/provider verification and an agreed API performance baseline; neither is currently implemented.
+
 
 ## Quality Gates
 - All required integration tests must pass.
@@ -54,8 +57,16 @@ Verify that the application integrates correctly with its database and that API 
 - JUnit test reports.
 - Pact verification results.
 
+## Implementation Status
+
+- Integration tests run inside Maven `clean verify` in the `build-test` job; they are not a separate post-scan GitHub Actions job.
+- PostgreSQL Testcontainers 1.21.4 with PostgreSQL 16 is used for database-backed tests.
+- The latest validated test set contains 45 unit tests and 14 integration tests (13 payment API integration tests and 1 database migration integration test); all 59 passed.
+- Surefire/Failsafe reports and JaCoCo output are uploaded by the workflow.
+- Pact consumer/provider verification and a performance-baseline gate are not implemented.
+
 ## SLA
-Approximately 5 minutes, depending on test and environment startup time.
+Design target: approximately 5 minutes, depending on test and environment startup time. This is not a measured or enforced CI SLA.
 
 ## Audit Evidence
-Git SHA, test reports, Pact results, database migration results, workflow run ID, and timestamps.
+Git SHA, Surefire and Failsafe reports, JaCoCo report, database migration test results, workflow run ID, and timestamps. Pact verification evidence will be added if contract testing is implemented.

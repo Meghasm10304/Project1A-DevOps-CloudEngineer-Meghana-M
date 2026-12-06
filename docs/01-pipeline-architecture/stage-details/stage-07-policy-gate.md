@@ -56,8 +56,17 @@ Enforce security, deployment, and compliance policies before allowing NovaPay to
 - Compliance control mapping.
 - Deployment approval and audit records.
 
+## Implementation Status
+
+- OPA 1.23.0 policy validation is implemented in the GitHub Actions `policy-gate` job.
+- The job runs Python policy/evidence tests, validates the two NovaPay Deployment manifests, checks Rego syntax, runs OPA tests, generates JSON audit evidence, validates it against JSON Schema Draft 2020-12 and uploads the evidence for 90 days.
+- The policy set covers container security context, pod hardening, resource requests/limits, probes and image registry/digest rules, with a demo-namespace exception for the local demonstrator.
+- This is CI policy evaluation, not Kubernetes admission control. The manifest validator evaluates the two Deployment manifests, not every Kubernetes resource.
+- Cosign signing/verification and authenticated independent production approval are not implemented. Exception records are validated as data; this is not an external identity or approval service.
+- The policy job has no dependency on `docker-smoke` or `sonar-analysis`, and no deployment job consumes its result because automated deployment is not implemented.
+
 ## SLA
-Approximately 1 minute, depending on policy count and evaluation time.
+Design target: approximately 1 minute, depending on policy count and evaluation time. This is not a measured or enforced CI SLA.
 
 ## Audit Evidence
 Git SHA, image digest, policy results, signature verification output, compliance mappings, approval records, and workflow run ID.

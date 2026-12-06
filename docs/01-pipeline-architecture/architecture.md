@@ -21,7 +21,7 @@ The pipeline moves a change from a reviewed source revision to a verified deploy
 7. **Policy & Compliance Gates** — Open Policy Agent (OPA) evaluates deployment policy; Cosign verifies image signatures and provenance before promotion.
 8. **Deployment & Verification** — Argo CD reconciles Kubernetes manifests; Istio manages blue-green or canary traffic; smoke tests and service-level indicators determine success or rollback.
 
-### 2.2 Pipeline flow
+### 2.2 Target-state pipeline flow
 
 ```text
 GitHub push / pull request / release tag
@@ -57,7 +57,19 @@ GitHub push / pull request / release tag
         Continue     Rollback
 ```
 
-### 2.3 Key design principles
+### 2.3 Current GitHub Actions execution model
+
+The target-state flow above is not the same as the workflow currently implemented. The checked-in `.github/workflows/novapay-ci.yml` currently executes as follows:
+
+1. **`build-test`** runs `mvn -B -ntp clean verify`. Unit tests, PostgreSQL Testcontainers integration tests, database migration tests and JaCoCo checks all run inside this job. It uploads test/coverage inputs and the application JAR.
+2. **`docker-smoke`** starts only after `build-test` succeeds. It builds and starts the Docker Compose application, checks readiness and application info, submits a synthetic payment, generates an SPDX JSON SBOM with Syft, and runs Trivy in non-blocking baseline mode. Its SBOM and vulnerability-report artifact is retained for 30 days.
+3. **`sonar-analysis`** also depends on `build-test`, so it can run alongside `docker-smoke`. Its condition permits only push events to `main` and `fix/spring-boot-4-security-upgrade`; it does not run for `feature/zero-downtime-db-migration`.
+4. **`policy-gate`** has no `needs` dependency and therefore runs independently. It validates policy code/manifests and produces schema-validated JSON audit evidence, retained for 90 days. It does not wait for the Docker or Sonar job.
+5. There is currently **no ZAP DAST job and no automated deployment job**. The policy result is not consumed by a deployment job in this workflow.
+
+Consequently, Stage 5 integration tests execute during the build job, before the Docker smoke/security job; they do not execute after the container scan as the target-state diagram suggests. Stages 3 and 4 are only parallel on runs where the Sonar job's branch/event condition is satisfied. The diagram remains a target-state architecture, not a literal rendering of the current workflow DAG.
+
+### 2.4 Key design principles
 
 - **Fail closed:** mandatory security, test and policy gates block promotion when they fail or cannot produce required evidence.
 - **Parallel where safe:** SAST and image/dependency scanning start after the build and can execute concurrently.
@@ -165,53 +177,53 @@ Export a PNG from Draw.io only when a static image is required for submission. T
 
 ## 10. Implementation Validation Record
 
-**Validation date:** 5 December 2026
+**Validation date:** 6 December 2026
 
-This section records implementation evidence collected during the NovaPay project execution. It distinguishes locally validated functionality from the remaining target architecture.
+This record separates verified project-demonstrator functionality from the target architecture. A successful local test or workflow job is not evidence of production deployment or regulatory compliance.
 
-### 10.1 Validated implementation
+### 10.1 Application and test validation
 
-| Area | Validation performed | Result |
-|---|---|---|
-| Spring Boot migration | Migrated application to Spring Boot 4.0.10 and Spring Framework 7.0.11 | Passed |
-| Maven build | Executed `mvn clean verify` | Passed |
-| Unit tests | 45 tests executed | 45 passed |
-| Integration tests | 12 tests executed using PostgreSQL Testcontainers | 12 passed |
-| Database migrations | Flyway validated and applied two migrations | Passed |
-| Code coverage | JaCoCo coverage checks | Passed |
-| Docker image | Built and started the migrated application image | Passed |
-| Readiness check | Called `/actuator/health/readiness` against the running container | HTTP 200; database and readiness UP |
-| GitHub Actions | CI Run #16 on the migration branch | Build/test and Docker/security jobs passed |
-| Local Trivy scan | Scanned Alpine OS packages and the application JAR for Critical, High and Medium vulnerabilities | 0 findings in the selected severity levels |
+| Area | Verified state |
+|---|---|
+| Runtime | Java 21; Spring Boot 4.0.10; Spring Framework 7.0.11 |
+| Build | Maven `clean verify` passed |
+| Unit tests | 45 passed |
+| Integration tests | 14 passed using PostgreSQL Testcontainers 1.21.4 and PostgreSQL 16 (13 payment API tests and 1 migration test) |
+| Total tests | 59 passed; 0 failures, 0 errors, 0 skipped |
+| Database | Flyway migrations V1, V2 and V3 are present; database-backed integration tests passed |
+| Coverage | JaCoCo configured with minimum 80% line and 70% branch coverage |
+| Container | Docker image build and application smoke checks passed in the validated workflow |
+| Health | Readiness and application-info endpoints returned successful responses in the smoke test |
 
-### 10.2 CI execution evidence
+### 10.2 Current CI workflow
 
-- Repository: `Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M`
-- Branch: `fix/spring-boot-4-security-upgrade`
-- Previous branch commit: `28b9267`
-- Workflow trigger and ignore-rule commit: `0543c7a`
-- GitHub Actions run: [NovaPay CI Pipeline - Run #16](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/actions/runs/47534793307)
-- Build and test job: Passed.
-- Docker build and smoke test: Passed. The CI security job completed and uploaded security evidence; its Trivy scan is in baseline collection mode (exit-code 0), so this does not establish that the CI image passed vulnerability thresholds.
-- SonarQube analysis: Skipped by the existing main-branch-only job condition. This is not evidence of a successful SonarQube analysis on the migration branch.
+- The `build-test` job runs Maven `clean verify` and uploads Surefire/Failsafe, JaCoCo and build inputs.
+- `docker-smoke` depends on `build-test`; it starts the Compose application, checks readiness/info, submits a synthetic payment, generates an SPDX JSON SBOM using Syft and runs Trivy.
+- Trivy is currently configured with `exit-code: '0'` for all listed severities. This collects baseline findings and does **not** enforce the target Critical/High thresholds.
+- The SBOM and Trivy report are uploaded as `novapay-container-security-reports` for 30 days.
+- `sonar-analysis` depends on `build-test`, uses a self-hosted runner, and runs only for pushes to `main` or `fix/spring-boot-4-security-upgrade`. It does not run on the current migration feature branch.
+- `policy-gate` runs independently of the other jobs and retains JSON audit evidence for 90 days. It is not connected to an automated deployment job.
 
-### 10.3 Remaining implementation work
+### 10.3 Policy-gate implementation and limits
 
-The following capabilities remain part of the target architecture and must not be represented as completed production deployments until separately implemented and verified:
+OPA 1.23.0 is used with Python 3.13, PyYAML 6.0.3 and jsonschema 4.25.1. The workflow runs Python tests, validates the two NovaPay Deployment manifests, checks and tests Rego policies, generates JSON audit evidence and validates it against JSON Schema Draft 2020-12.
 
-- SonarQube analysis and quality-gate validation on an eligible run.
-- Pact consumer/provider contract verification.
-- OWASP ZAP dynamic application security testing.
-- Open Policy Agent policy evaluation.
-- Cosign image signing and signature verification.
-- Kubernetes deployment using Argo CD.
-- Istio blue-green and canary traffic management.
-- Production monitoring, SLO verification and automated rollback.
+The implemented policies cover workload security settings, pod hardening, resource requests/limits, health probes and image registry/digest requirements. The current evaluator has a demo-namespace exception for the local demonstrator. This is CI-time policy evaluation over the selected Deployment manifests, not a Kubernetes admission controller or a complete evaluation of every resource. Cosign signing/verification and authenticated independent production approval are not implemented.
 
-### 10.4 Evidence and limitations
+### 10.4 Local Kubernetes demonstration
 
-Build logs, test reports, Docker smoke-test output, Trivy reports and any generated SBOM artifacts should be retained with their corresponding workflow run.
+A local Minikube v1.37.0 cluster was used to demonstrate separate Blue and Green Deployments in namespace `novapay-demo`, backed by a shared PostgreSQL StatefulSet and persistent volume. A synthetic payment was created through Blue and read through Green. The Service selector was manually switched to Green and rolled back to Blue.
 
-The local Trivy result above applies only to the selected Critical, High and Medium severities. It does not establish that the image has zero vulnerabilities at every severity level.
+The Green image/release-metadata variant demonstrates a distinct `green-v2` build. The traffic switch is manual. Istio VirtualService routing, Argo CD, Redis sessions, automated rollback, Canary progression, statistical validation, Prometheus SLO evaluation and sustained-load zero-downtime testing are not implemented.
 
-The current implementation is a validated project demonstrator. The remaining target architecture is documented separately and is not claimed to be a live production banking environment.
+### 10.5 Remaining target-state work
+
+The following are design targets rather than completed capabilities: Pact contract verification, OWASP ZAP DAST, blocking Trivy vulnerability/licence thresholds, Cosign image signing and verification, authenticated separation-of-duties approval, cluster admission enforcement, Argo CD GitOps deployment, Istio blue-green/canary traffic management, Redis-backed distributed sessions, production monitoring and automated rollback.
+
+The Day 6 expand-contract strategy and SQL examples document an approach, but the illustrative large-table backfill and contract/rollback procedures have not been validated against a 100-million-row performance workload or an end-to-end production-like rollout.
+
+### 10.6 Evidence and interpretation
+
+Retain the exact workflow run, commit SHA, test reports, JaCoCo report, SBOM, Trivy JSON, OPA audit artifact and local Minikube validation notes with the submission. The workflow's Trivy baseline result is not a zero-vulnerability certification. A passing test suite is not proof of production availability, five-nines reliability, RBI compliance or PCI DSS certification.
+
+The project is a validated demonstrator with partially implemented controls. Target-state capabilities and limitations are explicitly identified rather than represented as production-complete.

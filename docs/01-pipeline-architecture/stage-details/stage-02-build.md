@@ -57,8 +57,16 @@ Compile the NovaPay application, run automated tests, and generate a versioned D
 - Locally built, versioned Docker image.
 - Planned release outputs: GHCR image, image digest, and Cosign signature.
 
+## Implementation Status
+
+- The application build uses Java 21 and Maven; the application baseline is Spring Boot 4.0.10 / Spring Framework 7.0.11.
+- `mvn clean verify` passed with 59 tests: 45 unit tests and 14 PostgreSQL Testcontainers integration tests.
+- JaCoCo is configured with 80% line-coverage and 70% branch-coverage minimums.
+- The Docker image build and smoke-test workflow is implemented. The CI image is tagged with the Git commit SHA and its revision label is inspected.
+- GHCR publication and Cosign image signing are planned, not implemented as release steps.
+
 ## SLA
-Approximately 5 minutes, depending on runner and dependency availability.
+Design target: approximately 5 minutes, depending on runner and dependency availability. This is not a measured or enforced CI SLA.
 
 ## Audit Evidence
 Git SHA, workflow run ID, build logs, test results, coverage report, image digest, signature, and timestamps.

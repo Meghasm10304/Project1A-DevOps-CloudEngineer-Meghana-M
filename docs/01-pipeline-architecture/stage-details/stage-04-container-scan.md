@@ -55,8 +55,15 @@ Identify vulnerable dependencies, container packages, and license risks before a
 - CycloneDX or SPDX SBOM.
 - Vulnerability and license findings.
 
+## Implementation Status
+
+- CI generates an SPDX JSON SBOM with Syft and scans the Docker image with Trivy.
+- Trivy is configured with `exit-code: '0'` across UNKNOWN, LOW, MEDIUM, HIGH and CRITICAL severities. This is baseline collection, not a blocking vulnerability gate.
+- The SBOM and Trivy JSON report are uploaded as `novapay-container-security-reports` with 30-day retention.
+- The documented Critical/High CVSS and licence thresholds are target controls; the current Trivy step does not enforce them.
+
 ## SLA
-Approximately 3–5 minutes, depending on image size and dependency count.
+Design target: approximately 3–5 minutes, depending on image size and dependency count. This is not a measured or enforced CI SLA.
 
 ## Audit Evidence
 Git SHA, image digest, Trivy report, SBOM, vulnerability findings, license results, and workflow run ID.

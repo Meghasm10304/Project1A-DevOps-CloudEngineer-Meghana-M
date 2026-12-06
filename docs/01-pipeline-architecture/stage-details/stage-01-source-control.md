@@ -55,9 +55,15 @@ GitHub integrates source management, pull-request reviews, signed-commit verific
 - Do not retry policy failures such as invalid signatures, missing approvals, or failed required checks without correcting the cause.
 - Skip unrelated monorepo jobs only when path filters establish that their inputs are unchanged. Never skip shared workflow or security configuration validation.
 
+## Implementation Status
+
+- The workflow starts on pushes to `main`, `fix/spring-boot-4-security-upgrade`, and `feature/zero-downtime-db-migration`, subject to path filters; manual dispatch is also enabled.
+- Pull-request validation is configured for pull requests targeting `main` only.
+- The workflow YAML does not enforce signed commits, branch protection, required reviewers, stale-approval dismissal or direct-push restrictions. Those settings must be checked separately in GitHub repository settings.
+- No signed-commit verification step is present in the inspected workflow.
+
 ## SLA
-- Event detection and workflow initiation target: less than 1 minute.
-- Pull-request validation duration is measured by the downstream jobs and is not included in this trigger-stage target.
+Design target: under 1 minute for event detection and workflow initiation. This is an estimate, not a measured or enforced CI SLA.
 
 ## Audit Evidence
 Retain the commit SHA, author, signature-verification result, branch or tag, pull-request URL, reviewer approvals, required-check results, triggering event, workflow run ID, and timestamps. These records provide traceability from the source change to subsequent pipeline stages.
