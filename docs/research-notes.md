@@ -54,8 +54,8 @@ These requirements establish the governance and accountability expected around t
 
 
 
-## 2. PCI-DSS v4.0 Requirements
-**Source:** [PCI DSS v4.0 Quick Reference Guide](https://docs-prv.pcisecuritystandards.org/PCI%20DSS/Supporting%20Document/PCI-DSS-v4_x-QRG.pdf)
+## 2. PCI DSS v4.0.1 Requirements
+**Source:** [PCI Security Standards Council — Document Library](https://www.pcisecuritystandards.org/document_library/) (PCI DSS v4.0.1; the linked v4.x Quick Reference Guide is a supporting summary, not a substitute for the standard).
 
 - **Req 6.2 (Bespoke Software Security):** Code must be developed securely.
   - *Pipeline Implementation:* SAST Gate (SonarQube) to enforce secure coding standards.
@@ -102,14 +102,14 @@ These are delivery-performance measures, not proof of NovaPay performance. Any n
 *   **Self-Heal:** If someone manually changes a resource in the cluster (drift), ArgoCD automatically reverts it to the Git state.
 
 ### 3. SAST Comparison: SonarQube vs. Semgrep
-*   **SonarQube:**
-    *   *Pros:* Comprehensive code quality + security. Great for technical debt management and long-term trends.
-    *   *Cons:* Heavier, slower, requires more infrastructure.
-    *   *Verdict:* Use for quarterly audits or deep-dive quality checks.
-*   **Semgrep:**
-    *   *Pros:* Extremely fast, lightweight, pattern-based scanning. Easy to integrate into CI pipelines.
-    *   *Cons:* Less comprehensive than SonarQube for general code quality.
-    *   *Verdict:* **Chosen for NovaPay's CI pipeline** because speed is critical for developer feedback loops.
+*   **SonarQube Community Build:**
+    *   *Pros:* Combines code-quality metrics, security analysis and configurable quality gates; supports the project's maintainability and technical-debt objectives.
+    *   *Cons:* Requires a running analysis server and a self-hosted runner in this implementation; Community Build has edition-specific limitations, including no native pull-request analysis/decoration.
+    *   *Verdict:* **Selected and implemented for NovaPay's CI pipeline.** The GitHub Actions job invokes the Maven scanner and waits for the configured quality gate on the branches allowed by its workflow condition.
+*   **Semgrep Community Edition:**
+    *   *Pros:* Fast, lightweight, pattern-based scanning with support for custom rules.
+    *   *Cons:* It is not the quality/debt platform selected for this implementation and would require separate configuration to provide the project's broader maintainability reporting.
+    *   *Verdict:* A viable supplementary or alternative scanner, but not the currently selected NovaPay SAST tool.
 
 ### 4. Container Scanning: Trivy vs. Grype
 *   **Trivy:**
