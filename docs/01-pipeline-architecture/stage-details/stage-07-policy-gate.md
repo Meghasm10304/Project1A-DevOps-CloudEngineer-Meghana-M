@@ -70,3 +70,44 @@ Design target: approximately 1 minute, depending on policy count and evaluation 
 
 ## Audit Evidence
 Git SHA, image digest, policy results, signature verification output, compliance mappings, approval records, and workflow run ID.
+
+## Implementation Status and Verified Configuration
+
+**Status: Partially implemented.**
+
+### Verified implementation
+- Open Policy Agent version: `1.23.0`.
+- Policy definitions are maintained in:
+  - `pipeline/policies/rego/novapay.rego`
+  - `pipeline/policies/rego/pod_security.rego`
+  - `pipeline/policies/rego/resource_thresholds.rego`
+- The implemented rules cover:
+  - Non-root execution, disabled privilege escalation, prohibition of privileged containers, dropping all Linux capabilities and the `RuntimeDefault` seccomp profile.
+  - Disabled automatic ServiceAccount token mounting and prohibition of host networking, host PID, host IPC and hostPath volumes.
+  - Required CPU and memory requests and limits.
+  - Minimum CPU request of 250m and maximum CPU limit of one core.
+  - Minimum memory request of 256Mi and maximum memory limit of 768Mi.
+  - Required startup, readiness and liveness probes.
+  - Approved production image registries and immutable SHA-256 image digests.
+- Resource quantity parsing rejects unsupported or invalid CPU and memory quantities.
+- The manifest preparation script selects exactly one Deployment from each of the Blue and Green YAML files and generates JSON inputs for policy evaluation.
+- The Python policy evaluator invokes OPA 1.23.0, classifies known policy violations and treats unrecognized messages as `UNKNOWN`.
+- Exception matching requires an exact match for policy ID, repository, commit SHA, environment, namespace, workload, manifest and subject.
+- Exception validation checks timestamp format and UTC offset, requester/approver separation, approval chronology, expiry and maximum duration. Non-waivable policies and unknown violations cannot be waived.
+- CI runs Python policy tests, manifest validation, `opa check --strict`, OPA tests, audit evidence generation and JSON Schema validation.
+- The audit evidence schema uses JSON Schema Draft 2020-12 and records evaluation status, violations, waived and unresolved violations, exception registry status and execution metadata.
+- The inspected local audit evidence records two passing evaluations: `novapay-blue.yaml` and `novapay-green.yaml`, with no recorded violations or exceptions.
+- The CI workflow uploads policy audit evidence with a 90-day retention period.
+
+### Scope and limitations
+- The manifest validator currently evaluates only the Blue and Green Deployment resources. It does not validate every Kubernetes resource in the repository.
+- The production registry and immutable image-digest checks are conditional on the namespace not being `novapay-demo`. The local demo evaluations therefore do not prove those production checks have passed.
+- The current workflow evaluates manifests in CI. It is not a Kubernetes admission controller and does not enforce policy directly against a live cluster.
+- Cosign image signature verification is not implemented.
+- Exception records are validated for requester/approver separation, but the current implementation does not establish authenticated identity or an independent approval system.
+- Exception expiry is validated during evaluation; automated expiry notifications and archival are not implemented.
+- The policy-gate job is separate from the Docker smoke-test job and is not connected to a deployment job that consumes its result.
+- The documented one-minute SLA is a design target, not an enforced or measured pipeline limit.
+
+### Evidence and limitations
+The local evidence demonstrates successful evaluation of the two demo Deployment manifests and generation of structured audit evidence. It does not establish production admission enforcement, image signature verification, authenticated approval or complete Kubernetes resource coverage.

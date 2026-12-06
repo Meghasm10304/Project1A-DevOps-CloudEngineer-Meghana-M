@@ -1,4 +1,3 @@
-
 # Stage 5: Integration & Contract Testing
 
 ## Objective
@@ -64,7 +63,7 @@ Planned extensions: Pact consumer/provider verification and an agreed API perfor
 
 - Integration tests run inside Maven `clean verify` in the `build-test` job; they are not a separate post-scan GitHub Actions job.
 - PostgreSQL Testcontainers 1.21.4 with PostgreSQL 16 is used for database-backed tests.
-- The latest validated test set contains 45 unit tests and 14 integration tests (13 payment API integration tests and 1 database migration integration test); all 59 passed.
+- The latest GitHub Actions Run #22 (`47675695792`) contains 45 unit tests and 15 PostgreSQL integration tests; all 60 passed. The additional integration coverage includes NULL synchronization and rejection of conflicting dual-column writes.
 - Surefire/Failsafe reports and JaCoCo output are uploaded by the workflow.
 - Pact consumer/provider verification and a performance-baseline gate are not implemented.
 

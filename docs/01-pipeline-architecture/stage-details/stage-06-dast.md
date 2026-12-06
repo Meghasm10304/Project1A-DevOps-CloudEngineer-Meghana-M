@@ -62,3 +62,20 @@ Design target: approximately 10 minutes, depending on application size and scan 
 
 ## Audit Evidence
 Git SHA, staging URL, scan configuration, ZAP report, vulnerability findings, approved exceptions, and workflow run ID.
+
+## Implementation Status and Verified Configuration
+
+**Status: Designed; not implemented in the inspected repository paths.**
+
+### Verification performed
+A repository search for OWASP ZAP, ZAP scan actions, ZAP baseline/API scan commands and DAST references in `.github`, `app`, `pipeline` and `k8s` did not identify an implemented DAST scanner or DAST workflow job.
+
+### Not implemented or not verified
+- No OWASP ZAP baseline or API scan is configured.
+- No isolated staging deployment is provisioned by this stage.
+- No authenticated DAST scan or OpenAPI-imported ZAP scan is configured.
+- No automated Critical/High vulnerability acceptance gate or DAST report artifact is established.
+- The documented ten-minute SLA is a design target, not an enforced or measured pipeline limit.
+
+### Evidence and limitations
+The application has unit tests, PostgreSQL integration tests and container vulnerability scanning, but these are not substitutes for dynamic application security testing. DAST remains a planned stage and must not be represented as completed security validation.

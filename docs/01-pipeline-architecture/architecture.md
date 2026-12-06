@@ -188,8 +188,8 @@ This record separates verified project-demonstrator functionality from the targe
 | Runtime | Java 21; Spring Boot 4.0.10; Spring Framework 7.0.11 |
 | Build | Maven `clean verify` passed |
 | Unit tests | 45 passed |
-| Integration tests | 14 passed using PostgreSQL Testcontainers 1.21.4 and PostgreSQL 16 (13 payment API tests and 1 migration test) |
-| Total tests | 59 passed; 0 failures, 0 errors, 0 skipped |
+| Integration tests | 15 passed using PostgreSQL Testcontainers 1.21.4 and PostgreSQL 16 |
+| Total tests | 60 passed in GitHub Actions Run #22 (`47675695792`): 45 unit and 15 integration tests; 0 failures |
 | Database | Flyway migrations V1, V2 and V3 are present; database-backed integration tests passed |
 | Coverage | JaCoCo configured with minimum 80% line and 70% branch coverage |
 | Container | Docker image build and application smoke checks passed in the validated workflow |
@@ -197,18 +197,20 @@ This record separates verified project-demonstrator functionality from the targe
 
 ### 10.2 Current CI workflow
 
-- The `build-test` job runs Maven `clean verify` and uploads Surefire/Failsafe, JaCoCo and build inputs.
+- The `build-test` job runs `mvn -B -ntp clean verify` and uploads Surefire/Failsafe reports, JaCoCo outputs and the application JAR. The latest validated GitHub Actions Run #22 (`47675695792`) passed 60 tests (45 unit and 15 PostgreSQL integration tests).
 - `docker-smoke` depends on `build-test`; it starts the Compose application, checks readiness/info, submits a synthetic payment, generates an SPDX JSON SBOM using Syft and runs Trivy.
 - Trivy is currently configured with `exit-code: '0'` for all listed severities. This collects baseline findings and does **not** enforce the target Critical/High thresholds.
 - The SBOM and Trivy report are uploaded as `novapay-container-security-reports` for 30 days.
-- `sonar-analysis` depends on `build-test`, uses a self-hosted runner, and runs only for pushes to `main` or `fix/spring-boot-4-security-upgrade`. It does not run on the current migration feature branch.
+- `sonar-analysis` depends on `build-test`, uses the self-hosted SonarQube runner, and is enabled for pushes to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`, subject to the workflow condition and runner/secrets being available.
 - `policy-gate` runs independently of the other jobs and retains JSON audit evidence for 90 days. It is not connected to an automated deployment job.
 
 ### 10.3 Policy-gate implementation and limits
 
 OPA 1.23.0 is used with Python 3.13, PyYAML 6.0.3 and jsonschema 4.25.1. The workflow runs Python tests, validates the two NovaPay Deployment manifests, checks and tests Rego policies, generates JSON audit evidence and validates it against JSON Schema Draft 2020-12.
 
-The implemented policies cover workload security settings, pod hardening, resource requests/limits, health probes and image registry/digest requirements. The current evaluator has a demo-namespace exception for the local demonstrator. This is CI-time policy evaluation over the selected Deployment manifests, not a Kubernetes admission controller or a complete evaluation of every resource. Cosign signing/verification and authenticated independent production approval are not implemented.
+The implemented policies cover workload security settings, pod hardening, resource requests/limits, health probes and image registry/digest requirements. `validate_manifests.py` prepares the Blue and Green Deployment manifests as JSON inputs; `policy_evaluator.py` evaluates `data.main.deny`; and `generate_audit_evidence.py` records policy results, unresolved violations, matched exceptions, commit identity and workflow metadata. Exception records are checked against their schema and require exact scope matching; unknown and non-waivable violations cannot be waived by the evaluator.
+
+This is CI-time policy evaluation over the selected Deployment manifests, not a Kubernetes admission controller or a complete evaluation of every resource. Cosign signing/verification and authenticated independent production approval are not implemented.
 
 ### 10.4 Local Kubernetes demonstration
 

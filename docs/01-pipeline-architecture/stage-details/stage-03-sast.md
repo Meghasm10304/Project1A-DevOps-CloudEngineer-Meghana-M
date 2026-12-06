@@ -58,3 +58,38 @@ Design target: approximately 2 minutes, depending on project size and analysis s
 
 ## Audit Evidence
 Commit SHA, SonarQube analysis report, quality gate result, identified findings, and workflow run ID.
+
+## Implementation Status and Verified Configuration
+
+**Status:** SonarQube analysis is implemented for the branches allowed by the current workflow condition. It is not currently triggered for every feature branch.
+
+### Verified configuration
+
+| Component | Verified value |
+|---|---|
+| Analysis platform | SonarQube Community Build |
+| Scanner | `sonar-maven-plugin:5.2.0.4988` |
+| Java | 21 |
+| Project key | `novapay-payments-api` |
+| Quality gate wait | `-Dsonar.qualitygate.wait=true` |
+| CI invocation | Maven Sonar scanner goal from the `app` working directory |
+
+The workflow supplies `SONAR_TOKEN` and `SONAR_HOST_URL` through GitHub Actions secrets. Do not place secret values in this specification or in repository files.
+
+### Workflow trigger limitation
+The current `sonar-analysis` job is restricted to pushes to `main` and `fix/spring-boot-4-security-upgrade`, and depends on `build-test`. The active branch `feature/zero-downtime-db-migration` is excluded by that condition.
+
+A previous eligible-branch analysis and passing quality gate have been demonstrated. This does not establish that the current feature branch has a fresh analysis result.
+
+### Quality gate interpretation
+The architecture's proposed thresholds (zero critical findings, no more than two high findings, and a new-code technical-debt ratio no greater than 5%) are target requirements. Do not claim that each threshold is enforced unless the actual SonarQube quality-gate configuration is inspected and the relevant analysis result is available.
+
+The scanner invocation waits for the configured SonarQube quality gate. A successful Maven command is evidence of a passed gate for that analysis, not proof that all proposed thresholds are configured.
+
+### Failure and retry behaviour
+- Quality gate failure: inspect the SonarQube findings and remediate the code; do not retry unchanged findings as a workaround.
+- Scanner or server availability failure: inspect runner connectivity, service health and credentials, then retry once when the cause is transient.
+- Missing analysis caused by the branch condition: correct the workflow condition if feature-branch analysis is required; rerunning the unchanged workflow will not make an excluded branch eligible.
+
+### Evidence
+Retain the commit SHA, workflow run ID, scanner version, SonarQube task/analysis identifier, quality-gate result and findings report. Record the branch condition that applied to the run.

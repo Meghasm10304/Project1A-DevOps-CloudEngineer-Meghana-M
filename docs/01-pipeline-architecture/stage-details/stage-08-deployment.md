@@ -73,3 +73,34 @@ Design target: approximately 5 minutes, depending on deployment and verification
 
 ## Audit Evidence
 Git SHA, image digest, GitOps commit, ArgoCD synchronization status, Istio traffic configuration, test results, monitoring metrics, rollback records, and workflow run ID.
+
+## Implementation Status and Verified Configuration
+
+**Status: Partially implemented — local Minikube Blue-Green demonstration.**
+
+### Verified implementation
+- A local Minikube Kubernetes cluster is used for the deployment demonstration.
+- The `novapay-demo` namespace contains separate Blue and Green application Deployments.
+- Both application versions connect to a shared PostgreSQL 16 StatefulSet and persistent volume claim.
+- The Blue and Green Deployments define startup, readiness and liveness probes.
+- Both Deployment manifests specify non-root execution, disabled privilege escalation, dropped Linux capabilities, resource requests and limits, and a `RuntimeDefault` seccomp profile.
+- The Blue Deployment uses `novapay/payments-api:local`.
+- The Green Deployment uses `novapay/payments-api:green-v2` and the release metadata value `green-v2-demo`.
+- A Green preview Service permits testing the Green Deployment separately from the main application Service.
+- The local demonstration created a synthetic payment through Blue and retrieved the same payment through Green using the shared database.
+- The main Kubernetes Service selector was switched between Blue and Green and switched back to demonstrate manual rollback.
+- Readiness/liveness checks and the shared database connection were verified during the demonstration.
+
+### Not implemented or not verified
+- Service selector changes are performed manually; automated traffic switching is not configured.
+- ArgoCD GitOps synchronization is not implemented.
+- Istio VirtualService or other automated traffic-splitting resources are not deployed.
+- Canary progression and automated statistical analysis are not implemented.
+- Prometheus-driven SLO evaluation and automated promotion are not implemented.
+- Automated rollback on failed smoke tests or SLO breaches is not implemented.
+- No sustained-load test establishes zero-downtime behaviour under production-like traffic.
+- The Blue and Green image artifacts have different release identifiers, but they use the same application source; this does not demonstrate a functional application-code upgrade.
+- The documented five-minute SLA is a design target, not a measured or enforced pipeline limit.
+
+### Evidence and limitations
+The Minikube exercise demonstrates local Blue-Green deployment mechanics, shared database state and manual Service-based switching and rollback. It is not evidence of an automated production deployment platform, Istio traffic management, Canary delivery or a production zero-downtime guarantee. The demonstration uses synthetic data and does not establish regulatory compliance.
