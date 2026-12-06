@@ -8,6 +8,8 @@ on:
       - fix/spring-boot-4-security-upgrade
     paths:
       - 'app/**'
+      - 'k8s/novapay/**'
+      - 'pipeline/policies/**'
       - '.github/workflows/**'
   pull_request:
     branches: [main]
@@ -156,6 +158,74 @@ jobs:
       - name: Stop containers
         if: always()
         run: docker compose down -v
+
+  # Stage 7: Mandatory OPA policy and compliance gate
+  policy-gate:
+    name: OPA Policy Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install policy validation dependencies
+        run: |
+          python -m pip install --disable-pip-version-check \
+            PyYAML==6.0.3 \
+            jsonschema==4.25.1
+
+      - name: Run Python policy and audit evidence unit tests
+        run: |
+          python -m unittest discover \
+            -s pipeline/policies/tests \
+            -p "test_*.py" -v
+
+      - name: Prepare Kubernetes manifests for policy evaluation
+        run: |
+          python pipeline/policies/scripts/validate_manifests.py \
+            --output-dir pipeline/policies/.generated
+
+      - name: Validate OPA policy syntax
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            openpolicyagent/opa:1.23.0 \
+            check --strict pipeline/policies/rego pipeline/policies/tests
+
+      - name: Run OPA policy unit tests
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            openpolicyagent/opa:1.23.0 \
+            test pipeline/policies/rego pipeline/policies/tests -v
+
+      # Run even if an earlier OPA step fails, to preserve evaluation evidence.
+      - name: Generate policy audit evidence
+        if: always()
+        run: |
+          python pipeline/policies/scripts/generate_audit_evidence.py
+
+      - name: Validate policy audit evidence against JSON Schema
+        if: always()
+        run: |
+          python -c 'import json; from jsonschema import Draft202012Validator, FormatChecker; s=json.load(open("pipeline/policies/evidence/audit-evidence.schema.json")); e=json.load(open("pipeline/policies/evidence/policy-audit-evidence.json")); Draft202012Validator.check_schema(s); Draft202012Validator(s, format_checker=FormatChecker()).validate(e); print("PASS: Policy audit evidence conforms to JSON Schema Draft 2020-12")'
+
+      # Retain evidence even when policy evaluation or validation fails.
+      - name: Upload policy audit evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: novapay-policy-audit-evidence
+          path: pipeline/policies/evidence/policy-audit-evidence.json
+          if-no-files-found: warn
+          retention-days: 90
 
   # Stage 3: Static Application Security Testing (SAST)
   sonar-analysis:

@@ -18,6 +18,14 @@ spec:
         app: novapay
         version: green
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 102
+        fsGroup: 102
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 40
       containers:
         - name: novapay
@@ -47,6 +55,15 @@ spec:
               value: INFO
             - name: GIT_SHA
               value: green-v2-demo
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            runAsGroup: 102
+            allowPrivilegeEscalation: false
+            privileged: false
+            capabilities:
+              drop:
+                - ALL
           resources:
             requests:
               cpu: 250m

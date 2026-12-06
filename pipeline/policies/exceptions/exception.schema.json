@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NovaPay Policy Exception",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "exceptions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id",
+          "policy_id",
+          "status",
+          "requested_by",
+          "approved_by",
+          "justification",
+          "requested_at",
+          "approved_at",
+          "expires_at",
+          "scope"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "pattern": "^EX-[A-Z0-9-]{4,40}$"
+          },
+          "policy_id": {
+            "enum": [
+              "C01",
+              "C02",
+              "C03",
+              "C04",
+              "C05",
+              "R01",
+              "R02",
+              "R03",
+              "R04",
+              "H01",
+              "H02",
+              "H03",
+              "I01",
+              "I02",
+              "P01",
+              "P02",
+              "P03",
+              "P04",
+              "P05",
+              "T01",
+              "T02",
+              "T03",
+              "T04",
+              "T05",
+              "T06",
+              "T07",
+              "T08"
+            ]
+          },
+          "status": {
+            "const": "approved"
+          },
+          "requested_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approved_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "justification": {
+            "type": "string",
+            "minLength": 30,
+            "maxLength": 2000
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scope": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repository",
+              "commit_sha",
+              "environment",
+              "namespace",
+              "workload",
+              "manifest",
+              "subject"
+            ],
+            "properties": {
+              "repository": {
+                "type": "string",
+                "minLength": 1
+              },
+              "commit_sha": {
+                "type": "string",
+                "pattern": "^[a-fA-F0-9]{7,64}$"
+              },
+              "environment": {
+                "enum": [
+                  "demo",
+                  "development",
+                  "staging",
+                  "production"
+                ]
+              },
+              "namespace": {
+                "type": "string",
+                "minLength": 1
+              },
+              "workload": {
+                "type": "string",
+                "minLength": 1
+              },
+              "manifest": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subject": {
+                "type": "string",
+                "pattern": "^(pod|container:[A-Za-z0-9._-]+|volume:[A-Za-z0-9._-]+)$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

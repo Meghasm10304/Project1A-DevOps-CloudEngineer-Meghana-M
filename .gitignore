@@ -4,3 +4,11 @@
 k8s/**/secret*.yaml
 k8s/**/secret*.yml
 k8s/**/secrets/
+
+# Generated OPA policy evaluation inputs
+pipeline/policies/.generated/
+
+pipeline/policies/evidence/policy-audit-evidence.json
+
+__pycache__/
+*.py[cod]
