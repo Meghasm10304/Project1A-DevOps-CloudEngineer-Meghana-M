@@ -22,7 +22,7 @@ This tracker separates design/documentation, implementation, validation and reta
 ### D1 — Pipeline Architecture and CI/CD
 - **Design:** Eight stages, stage inputs/outputs, gates, failure paths, target timings and tool rationale documented.
 - **Implementation:** Maven build/test, Docker smoke test, Syft SBOM, non-blocking Trivy baseline, branch-scoped SonarQube analysis (including the active feature branch) and independent OPA policy job implemented.
-- **Validation:** Maven `clean verify` passed with 59 tests (45 unit, 14 integration). Docker smoke and OPA validation have been exercised.
+- **Validation:** GitHub Actions Run #22 passed with 60 tests (45 unit, 15 PostgreSQL integration). Docker smoke/security, OPA Policy Gate and SonarQube Analysis jobs also completed successfully.
 - **Gaps:** Trivy thresholds are not blocking; Sonar requires the self-hosted runner and configured secrets on this feature branch; DAST and automated deployment are absent; actual repository branch-protection settings are not established by workflow YAML.
 
 ### D2 — Deployment Strategies
@@ -40,7 +40,7 @@ This tracker separates design/documentation, implementation, validation and reta
 ### D4 — Database Migration Strategy
 - **Design:** PostgreSQL expand-contract, compatibility matrix, backfill approach, tool comparison and operational runbook documented.
 - **Implementation:** V1–V3 migrations and compatibility changes are present in the application.
-- **Validation:** PostgreSQL Testcontainers integration tests pass in GitHub Actions. Run #22 completed 45 unit tests and 15 integration tests (60 total), including coverage for NULL synchronization and rejection of conflicting dual-column writes. The batch example is documented with bounded batches, per-batch commits, throttling, idempotent predicates and a final consistency check.
+- **Validation:** PostgreSQL Testcontainers integration tests pass in GitHub Actions. Run #22 completed 45 unit tests and 15 integration tests (60 total), including coverage for NULL synchronization and rejection of conflicting dual-column writes. [Workflow evidence](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/actions/runs/47675695792). The batch example is documented with bounded batches, per-batch commits, throttling, idempotent predicates and a final consistency check.
 - **Gaps:** The batched procedure has not been executed or load-tested; no 100M+ row benchmark, production-like lock/latency exercise, independent two-version rollout, pgroll proof of concept, contract execution or end-to-end database rollback is claimed. The contract SQL remains a non-applied reference.
 
 ## Evidence checklist
