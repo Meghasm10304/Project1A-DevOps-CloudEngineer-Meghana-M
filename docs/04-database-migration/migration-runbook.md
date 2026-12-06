@@ -66,9 +66,40 @@ Operational controls:
 - Stop and investigate unexpected data mismatches or rising database errors.
 
 The example batch size in `sql/V002_backfill_example.sql` is illustrative.
-It must be tuned and load-tested before any production use.
+It is a single-worker procedure: it locks each selected batch with
+`FOR UPDATE`, commits each batch independently, and waits rather than
+silently skipping locked rows. Invoke it with a top-level `CALL` outside
+an explicit transaction; PostgreSQL procedure transaction control cannot
+commit when the call is wrapped in a caller transaction.
 
-## 6. Monitoring and abort criteria
+The `IS DISTINCT FROM` predicate makes completed rows safe to revisit and
+handles NULL values. The example uses `ctid` only within each update
+statement, not as a persistent checkpoint. A production implementation
+should persist progress using a stable key/checkpoint, capture per-batch
+metrics and errors, and perform a final mismatch query. The example is
+not multi-worker and has not been load-tested.
+
+Start with a small batch in a representative non-production environment.
+Record rows per second, transaction duration, lock waits, CPU, I/O, query
+latency and replication lag. Increase batch size gradually only while
+service guardrails remain healthy; otherwise reduce the batch or increase
+the pause. The 500-row/100 ms defaults are demonstration values, not
+production recommendations.
+
+## 6. ACID and transaction boundaries
+
+- **Atomicity:** Each batch is one transaction. A failed batch rolls back,
+  while earlier committed batches remain complete and can be revisited safely.
+- **Consistency:** The trigger synchronizes both columns for supported
+  legacy/new writes and rejects conflicting dual writes.
+- **Isolation:** Row locks protect the selected batch. Keep transactions
+  short and monitor lock waits; do not disable the compatibility trigger
+  during the backfill.
+- **Durability:** Batch commits rely on the database's configured durability
+  and recovery settings. Backup/PITR and restore verification must be
+  established separately.
+
+## 7. Monitoring and abort criteria
 
 Monitor throughout the migration:
 
@@ -89,7 +120,7 @@ replication lag.
 
 Resume only after the DBA reviews the cause and approves continuation.
 
-## 7. Application compatibility and promotion
+## 8. Application compatibility and promotion
 
 1. Keep the old column and compatibility trigger during the transition.
 2. Deploy the application version that uses `failure_details`.
@@ -104,7 +135,7 @@ The compatibility matrix is in `compatibility-matrix.md`.
 The current local project tests SQL write compatibility. It does not yet
 demonstrate a live rolling deployment of two independent application versions.
 
-## 8. Contract phase — approval required
+## 9. Contract phase — approval required
 
 The contract phase is destructive and must be a separate, explicitly
 approved change.
@@ -125,7 +156,7 @@ trigger, function and column.
 The example in `sql/V003_contract_remove_old_column.sql` is not an
 approved or applied migration.
 
-## 9. Rollback and recovery by phase
+## 10. Rollback and recovery by phase
 
 ### Before expand
 
@@ -155,7 +186,7 @@ that requires `failure_reason` is no longer safe.
 Recovery may require restoring from backup or executing a separately
 reviewed forward-recovery migration. The DBA must lead this recovery.
 
-## 10. PostgreSQL migration tooling
+## 11. PostgreSQL migration tooling
 
 pgroll is a candidate tool to evaluate for PostgreSQL online schema
 migrations. Its suitability must be assessed against the exact schema change,
@@ -166,7 +197,7 @@ they are not interchangeable PostgreSQL migration tools.
 
 The NovaPay project has not implemented or validated pgroll.
 
-## 11. Post-migration verification
+## 12. Post-migration verification
 
 - [ ] Confirm the expected schema version.
 - [ ] Verify old/new column consistency during the compatibility phase.
@@ -176,7 +207,7 @@ The NovaPay project has not implemented or validated pgroll.
 - [ ] Record migration results, approvals and outstanding risks.
 - [ ] Retain sanitized audit evidence.
 
-## 12. Current project evidence and limitations
+## 13. Current project evidence and limitations
 
 Implemented and locally tested:
 
