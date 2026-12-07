@@ -1,7 +1,7 @@
 # NovaPay Research Notes – Days 1–2
 
 **Project:** Zero-Downtime CI/CD Pipeline with Compliance Gates for Banking Applications
-**Last reviewed:** 6 December 2026
+**Last reviewed:** 7 December 2026
 
 > **Evidence convention:** Regulatory requirements, design proposals, implemented controls and tested outcomes are different things. This document identifies them separately. NovaPay is a fictional assessment scenario; this project is not a regulatory certification or production deployment.
 
@@ -88,6 +88,16 @@ The project uses the 2023 Directions because they are part of the Day 1 assessme
 
 - [RBI 2026 Commercial Banks Directions](https://rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13643)
 - [RBI 2026 Payments Banks Directions](https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13625)
+
+### Day 1 source verification record — 7 December 2026
+
+The primary source links below were checked against the publishers' current pages during the Day 1 close-out review:
+
+- RBI: the official Master Directions pages list separate 2026 cybersecurity, technology-risk, resilience and assurance directions for Commercial Banks and Payments Banks. The correct instrument depends on the entity category; NovaPay's fictional scenario does not specify one, so no single 2026 direction is selected as legally applicable. The 2023 IT Governance Directions remain included as the assessment's historical study reference.
+- PCI SSC: the official Document Library lists PCI DSS v4.0.1. PCI DSS scope still depends on whether an entity stores, processes or transmits account data, or can affect the cardholder data environment; this synthetic-data project does not establish scope.
+- DORA: the current DORA metrics guide defines five software delivery performance metrics, including deployment rework rate, and distinguishes failed deployment recovery time from generic incident MTTR.
+
+**Day 1 close-out:** Research coverage, scenario assumptions, regulatory applicability caveats and supporting learning references are recorded. Source review is complete for this fictional assessment. A real organisation's legal applicability assessment remains out of scope until its regulated-entity category and payment-card data scope are known.
 
 ---
 
