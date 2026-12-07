@@ -65,7 +65,7 @@ The target-state flow above is not the same as the workflow currently implemente
 2. **`docker-smoke`** starts only after `build-test` succeeds. It builds and starts the Docker Compose application, checks readiness and application info, submits a synthetic payment, generates an SPDX JSON SBOM with Syft, and runs Trivy in non-blocking baseline mode. Its SBOM and vulnerability-report artifact is retained for 30 days.
 3. **`sonar-analysis`** also depends on `build-test`, so it can run alongside `docker-smoke`. Its condition permits push events to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`. The active database-migration feature branch is included so its changes receive SAST analysis; the job still depends on the self-hosted SonarQube runner and repository secrets.
 4. **`policy-gate`** has no `needs` dependency and therefore runs independently. It validates policy code/manifests and produces schema-validated JSON audit evidence, retained for 90 days. It does not wait for the Docker or Sonar job.
-5. There is currently **no ZAP DAST job and no automated deployment job**. The policy result is not consumed by a deployment job in this workflow.
+5. The `docker-smoke` job runs an OWASP ZAP API baseline scan against the running CI application using its OpenAPI specification. JSON and HTML reports are retained with the container security artifacts. Scan execution and report-generation failures fail the job after evidence upload. ZAP vulnerability findings are currently informational; Critical/High finding thresholds are not enforced. There is no automated deployment job, and the policy result is not consumed by a deployment job.
 
 Consequently, Stage 5 integration tests execute during the build job, before the Docker smoke/security job; they do not execute after the container scan as the target-state diagram suggests. Stages 3 and 4 can run in parallel on pushes to the three branches allowed by the Sonar job's condition. The diagram remains a target-state architecture, not a literal rendering of the current workflow DAG.
 
@@ -197,8 +197,9 @@ This record separates verified project-demonstrator functionality from the targe
 
 ### 10.2 Current CI workflow
 
-- The `build-test` job runs `mvn -B -ntp clean verify` and uploads Surefire/Failsafe reports, JaCoCo outputs and the application JAR. The latest validated GitHub Actions Run #22 (`47675695792`) passed 60 tests (45 unit and 15 PostgreSQL integration tests).
+- The `build-test` job runs `mvn -B -ntp clean verify` and uploads Surefire/Failsafe reports, JaCoCo outputs and the application JAR. Local `mvn clean verify` passed 61 tests (45 unit and 16 integration). GitHub Actions PR Run #26 passed Build and Test, OPA Policy Gate and Docker Smoke/Security and retained the ZAP reports. Run #26 predates the latest application security fixes; a fresh CI run is required to validate them.
 - `docker-smoke` depends on `build-test`; it starts the Compose application, checks readiness/info, submits a synthetic payment, generates an SPDX JSON SBOM using Syft and runs Trivy.
+- OWASP ZAP runs an unauthenticated API baseline scan against the running Docker Compose application using `/v3/api-docs`. JSON and HTML reports are uploaded with the SBOM and Trivy report. Scan execution or report-generation failures fail the job; vulnerability finding thresholds are not currently enforced.
 - Trivy is currently configured with `exit-code: '0'` for all listed severities. This collects baseline findings and does **not** enforce the target Critical/High thresholds.
 - The SBOM and Trivy report are uploaded as `novapay-container-security-reports` for 30 days.
 - `sonar-analysis` depends on `build-test`, uses the self-hosted SonarQube runner, and is enabled for pushes to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`, subject to the workflow condition and runner/secrets being available.
@@ -220,7 +221,9 @@ The Green image/release-metadata variant demonstrates a distinct `green-v2` buil
 
 ### 10.5 Remaining target-state work
 
-The following are design targets rather than completed capabilities: Pact contract verification, OWASP ZAP DAST, blocking Trivy vulnerability/licence thresholds, Cosign image signing and verification, authenticated separation-of-duties approval, cluster admission enforcement, Argo CD GitOps deployment, Istio blue-green/canary traffic management, Redis-backed distributed sessions, production monitoring and automated rollback.
+The following are design targets rather than completed capabilities: Pact contract verification, blocking Trivy vulnerability/licence thresholds, authenticated DAST scanning and blocking Critical/High DAST finding thresholds, Cosign image signing and verification, authenticated separation-of-duties approval, cluster admission enforcement, Argo CD GitOps deployment, Istio blue-green/canary traffic management, Redis-backed distributed sessions, production monitoring and automated rollback.
+
+OWASP ZAP API baseline scanning is implemented in the GitHub Actions Docker smoke/security job. It scans the running CI application using its OpenAPI specification and retains JSON and HTML reports. Scan execution and report-generation failures fail the job; vulnerability finding thresholds are not currently enforced.
 
 The Day 6 expand-contract strategy and SQL examples document an approach, but the illustrative large-table backfill and contract/rollback procedures have not been validated against a 100-million-row performance workload or an end-to-end production-like rollout.
 

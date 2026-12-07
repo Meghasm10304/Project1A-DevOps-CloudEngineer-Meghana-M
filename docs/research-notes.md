@@ -113,16 +113,16 @@ This fictional NovaPay assessment uses synthetic payment data. It does not estab
 |---|---|---|---|
 | 6.2 | Secure software development practices, including secure coding and code review | SonarQube analysis is integrated into CI | SonarQube analysis alone does not demonstrate every 6.2 control |
 | 6.3 | Identify, assess and manage security vulnerabilities in software components | Trivy scanning and Syft SBOM generation are present in the pipeline | Current Trivy configuration is non-blocking (`exit-code: 0`); it is not a blocking critical-vulnerability gate |
-| 6.4 | Protect public-facing web applications against attacks | Security testing is included in the proposed architecture | Requirement 6.4.2 addresses automated technical solutions to detect and prevent web-based attacks; 6.4.3 addresses payment-page script authorisation and tamper/change detection. OWASP ZAP DAST is not implemented and is not a substitute for all applicable 6.4 controls; no 6.4 control is claimed as satisfied |
+| 6.4 | Protect public-facing web applications against attacks | Security testing is included in the proposed architecture | Requirement 6.4.2 addresses automated technical solutions to detect and prevent web-based attacks; 6.4.3 addresses payment-page script authorisation and tamper/change detection. An unauthenticated, OpenAPI-driven OWASP ZAP API baseline scan is implemented in CI. It does not demonstrate all applicable 6.4 controls, and no 6.4 control is claimed as satisfied |
 | 6.5 | Manage changes securely through documented change-control practices | CI workflow and change-related documentation exist | Independent dual approval and enforced branch-protection evidence have not been demonstrated |
 | 10.2 | Record and retain relevant audit-log events | OPA audit-evidence JSON and schema validation exist | Generated JSON evidence is not, by itself, proof of complete, protected or immutable audit logging |
-| 11.3 | Perform vulnerability scanning and penetration testing according to the applicable requirements | Trivy scanning is integrated into CI | Applicable sub-requirements include 11.3.1 and 11.3.2. This does not demonstrate the full vulnerability-scanning and penetration-testing programme; ZAP DAST is not implemented |
+| 11.3 | Perform vulnerability scanning and penetration testing according to the applicable requirements | Trivy scanning is integrated into CI | Applicable sub-requirements include 11.3.1 and 11.3.2. The CI ZAP API baseline scan provides limited dynamic-testing evidence, but does not demonstrate the full vulnerability-scanning and penetration-testing programme |
 
 ### Interpretation
 
 - SonarQube is used for code analysis; it is not a complete PCI DSS secure-development programme.
 - Trivy findings are collected, but the current non-zero-tolerant configuration does not block the pipeline on vulnerabilities.
-- OWASP ZAP is a proposed DAST component, not an implemented test.
+- OWASP ZAP API baseline scanning is implemented in CI, but it is not a substitute for authenticated testing, a complete penetration-testing programme or all applicable PCI DSS controls.
 - OPA-generated audit evidence supports policy traceability, but must not be described as immutable or comprehensive PCI audit logging.
 - A successful CI run is not evidence of PCI DSS compliance or certification.
 

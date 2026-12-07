@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
-
+import org.apache.tomcat.util.http.InvalidParameterException;
 import java.util.Comparator;
 import java.util.List;
 
@@ -74,6 +74,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .sorted(Comparator.comparing(FieldViolation::field).thenComparing(FieldViolation::message))
                 .toList();
         return build(HttpStatus.BAD_REQUEST, "Validation failed", request.getRequestURI(), violations);
+    }
+
+    /**
+     * Tomcat rejects malformed query parameters before controller execution.
+     * These are invalid client requests, not internal server errors.
+     */
+    @ExceptionHandler(InvalidParameterException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidQueryParameter(
+            InvalidParameterException ex,
+            HttpServletRequest request) {
+
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Malformed query parameters",
+                request.getRequestURI(),
+                List.of()
+        );
     }
 
     /** Safety net: never leak internals to clients. */
