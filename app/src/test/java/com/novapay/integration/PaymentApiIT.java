@@ -16,7 +16,12 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.boot.test.web.server.LocalServerPort;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,13 +34,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 /**
  * Full-stack test against a real PostgreSQL (Testcontainers): Flyway migrations, JPA mapping,
  * REST API, error handling and actuator health. Runs in "mvn verify" (Failsafe, *IT suffix).
  * Skipped automatically when Docker is not available.
  */
-@SpringBootTest(properties = {
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
         // Satisfy the ${DB_USERNAME}/${DB_PASSWORD} placeholders; the real connection details
         // come from the Testcontainers @ServiceConnection below and take precedence.
         "DB_USERNAME=unused-in-tests",
@@ -46,6 +54,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PaymentApiIT {
 
     private static final String BASE = "/api/v1/payments";
+    @LocalServerPort
+    private int port;
 
     @Container
     @ServiceConnection
@@ -83,7 +93,42 @@ class PaymentApiIT {
         mockMvc.perform(get("/actuator/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.components.db.status").value("UP"));
+                .andExpect(jsonPath("$.components.db.status").value("UP"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
+    }
+
+    @Test
+    void malformedQueryParameters_returnBadRequestWithSecurityHeaders() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+
+        String[] paths = {
+                "/api/v1/payments?=&page=0&size=20",
+                "/api/v1/payments?status=PENDING&=&size=20",
+                "/api/v1/payments?status=PENDING&page=0&="
+        };
+
+        for (String path : paths) {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("http://localhost:" + port + path))
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response =
+                    client.send(request, HttpResponse.BodyHandlers.ofString());
+
+            assertThat(response.statusCode()).isEqualTo(400);
+            assertThat(response.body())
+                    .contains("Malformed query parameters");
+
+            assertThat(response.headers()
+                    .firstValue("X-Content-Type-Options").orElse(""))
+                    .isEqualTo("nosniff");
+
+            assertThat(response.headers()
+                    .firstValue("Cross-Origin-Resource-Policy").orElse(""))
+                    .isEqualTo("same-origin");
+        }
     }
 
     @Test

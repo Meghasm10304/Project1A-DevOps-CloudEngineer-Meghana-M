@@ -53,29 +53,32 @@ Test the running NovaPay application for security vulnerabilities that may only 
 
 ## Implementation Status
 
-- OWASP ZAP is selected in the target design but is not configured in the inspected GitHub Actions workflow.
-- There is no automated isolated staging deployment, authenticated ZAP scan, OpenAPI-driven ZAP scan or Critical/High DAST gate in the current pipeline.
-- The ten-minute value below is a design estimate, not an executed or enforced CI SLA.
+**Status: Partially implemented and validated in GitHub Actions.**
 
-## SLA
-Design target: approximately 10 minutes, depending on application size and scan configuration. This is not a measured or enforced CI SLA.
+### Implemented
 
-## Audit Evidence
-Git SHA, staging URL, scan configuration, ZAP report, vulnerability findings, approved exceptions, and workflow run ID.
+- OWASP ZAP API baseline scanning runs in the `docker-smoke` job against the running Docker Compose application.
+- The scan imports the application's OpenAPI specification from `/v3/api-docs`.
+- JSON and HTML reports are generated and retained in the `novapay-container-security-reports` artifact for 30 days.
+- Scan execution and report-generation failures are explicitly enforced after the evidence-upload step.
 
-## Implementation Status and Verified Configuration
+### Not implemented or not enforced
 
-**Status: Designed; not implemented in the inspected repository paths.**
-
-### Verification performed
-A repository search for OWASP ZAP, ZAP scan actions, ZAP baseline/API scan commands and DAST references in `.github`, `app`, `pipeline` and `k8s` did not identify an implemented DAST scanner or DAST workflow job.
-
-### Not implemented or not verified
-- No OWASP ZAP baseline or API scan is configured.
-- No isolated staging deployment is provisioned by this stage.
-- No authenticated DAST scan or OpenAPI-imported ZAP scan is configured.
-- No automated Critical/High vulnerability acceptance gate or DAST report artifact is established.
-- The documented ten-minute SLA is a design target, not an enforced or measured pipeline limit.
+- The current scan is unauthenticated.
+- No separate isolated staging deployment is provisioned for DAST.
+- Critical and High vulnerability finding thresholds are not currently enforced.
+- The ZAP command uses `-I`, so warning alerts are ignored by the scan's exit-code behavior. This is not a Critical/High acceptance gate.
+- No approved false-positive exception workflow is integrated into the scan.
+- The ten-minute SLA is a design target, not a measured or enforced CI limit.
 
 ### Evidence and limitations
-The application has unit tests, PostgreSQL integration tests and container vulnerability scanning, but these are not substitutes for dynamic application security testing. DAST remains a planned stage and must not be represented as completed security validation.
+
+The GitHub Actions workflow run and its `novapay-container-security-reports` artifact provide evidence of scan execution and report generation. The scan is an API baseline, not a complete authenticated penetration test or proof that the application is free of vulnerabilities.
+
+## SLA
+
+Design target: approximately 10 minutes. This is not a measured or enforced CI SLA.
+
+## Audit Evidence
+
+Retain the Git commit SHA, workflow run ID, scan target, OpenAPI specification URL, ZAP JSON and HTML reports, scan configuration, and documented finding assessments.
