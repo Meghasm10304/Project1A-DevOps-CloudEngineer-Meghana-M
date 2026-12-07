@@ -11,6 +11,7 @@ on:
       - 'app/**'
       - 'k8s/novapay/**'
       - 'pipeline/policies/**'
+      - 'pipeline/security/**'
       - '.github/workflows/**'
   pull_request:
     branches: [main]
@@ -178,6 +179,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # Reports are uploaded before these gates run, preserving evidence on failure.
+      - name: Enforce Trivy vulnerability threshold
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          python pipeline/security/scripts/report_gate.py \
+            trivy app/trivy-results.json
+
+      - name: Enforce OWASP ZAP High-risk threshold
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          python pipeline/security/scripts/report_gate.py \
+            zap app/zap-reports/novapay-zap-report.json
+
       - name: Enforce ZAP scan and report generation
         if: always() && steps.zap-api.outcome == 'failure'
         run: |
@@ -216,6 +232,12 @@ jobs:
         run: |
           python -m unittest discover \
             -s pipeline/policies/tests \
+            -p "test_*.py" -v
+
+      - name: Run security report gate unit tests
+        run: |
+          python -m unittest discover \
+            -s pipeline/security/tests \
             -p "test_*.py" -v
 
       - name: Prepare Kubernetes manifests for policy evaluation
@@ -295,7 +317,7 @@ jobs:
             -Dsonar.projectKey=novapay-payments-api \
             -Dsonar.qualitygate.wait=true
 
-  # Publish after required CI, policy and Sonar jobs pass; ZAP remains informational.
+  # Publish only after required CI, security, policy and Sonar gates pass.
   publish-image:
     name: Publish Verified Commit Image to GHCR
     needs: [build-test, docker-smoke, policy-gate, sonar-analysis]
