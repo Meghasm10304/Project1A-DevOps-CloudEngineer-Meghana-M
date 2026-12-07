@@ -110,6 +110,21 @@ jobs:
             -H 'Content-Type: application/json' \
             -d '{"senderAccount":"ACC100001","receiverAccount":"ACC200002","amount":10.50,"currency":"USD"}'
 
+      # Stage 6: OWASP ZAP API DAST baseline against the disposable CI stack.
+      - name: OWASP ZAP API scan (baseline)
+        id: zap-api
+        continue-on-error: true
+        run: |
+          docker run --rm --network host \
+            -v "$PWD:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py \
+              -t http://127.0.0.1:8080/v3/api-docs \
+              -f openapi \
+              -J /zap/wrk/novapay-zap-report.json \
+              -r /zap/wrk/novapay-zap-report.html \
+              -I
+
       - name: Verify image tag and revision
         env:
           IMAGE_TAG: ${{ github.sha }}
@@ -149,6 +164,8 @@ jobs:
           path: |
             app/novapay-sbom.spdx.json
             app/trivy-results.json
+            app/novapay-zap-report.json
+            app/novapay-zap-report.html
           if-no-files-found: warn
           retention-days: 30
 
@@ -262,3 +279,62 @@ jobs:
           mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.2.0.4988:sonar \
             -Dsonar.projectKey=novapay-payments-api \
             -Dsonar.qualitygate.wait=true
+
+  # Publish after required CI, policy and Sonar jobs pass; ZAP remains informational.
+  publish-image:
+    name: Publish Verified Commit Image to GHCR
+    needs: [build-test, docker-smoke, policy-gate, sonar-analysis]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set lowercase image name
+        id: image
+        run: |
+          IMAGE_NAME="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "image=ghcr.io/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish commit-tagged image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          file: ./app/Dockerfile
+          push: true
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+          tags: ${{ steps.image.outputs.image }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Record published image and immutable digest
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "### NovaPay image published"
+            echo "- Commit tag: \`${IMAGE}:${GITHUB_SHA}\`"
+            echo "- Digest: \`${DIGEST}\`"
+            echo "- Immutable reference: \`${IMAGE}@${DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -111,10 +111,15 @@ class PaymentApiIT {
     }
 
     @Test
-    void openApiDocumentation_isPublished() throws Exception {
+    void openApiDocumentation_publishesPaymentOperations() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("/api/v1/payments")));
+                .andExpect(content().string(containsString("/api/v1/payments")))
+                .andExpect(jsonPath("$['paths']['/api/v1/payments']['post']").exists())
+                .andExpect(jsonPath("$['paths']['/api/v1/payments']['get']").exists())
+                .andExpect(jsonPath("$['paths']['/api/v1/payments/{paymentId}']['get']").exists())
+                .andExpect(jsonPath("$['paths']['/api/v1/payments/{paymentId}/status']['get']").exists())
+                .andExpect(jsonPath("$['paths']['/api/v1/payments/{paymentId}/status']['patch']").exists());
     }
 
     @Test
