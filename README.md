@@ -35,6 +35,8 @@ This repository is being developed progressively against the 15-day assessment. 
 - [Compliance Gates](docs/03-compliance-gates/)
 - [Database Migration](docs/04-database-migration/)
 - [Environment Promotion](docs/05-environment-promotion/)
+  - [Promotion Strategy](docs/05-environment-promotion/environment-promotion.md)
+  - [Environment Configuration Example](docs/05-environment-promotion/examples/environment-config.yaml)
 - [Rollback Specification](docs/06-rollback-specification/)
 - [Runbook & Playbook](docs/07-runbook-playbook/)
 - [Observability](docs/08-observability/)

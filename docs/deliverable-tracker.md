@@ -1,8 +1,8 @@
 # NovaPay Deliverable Tracker
 
-**Review date:** 6 December 2026  
+**Review date:** 7 December 2026
 **Repository branch:** `feature/zero-downtime-db-migration`  
-**Scope:** Days 1–6 only. Later project days are intentionally outside this review.
+**Scope:** Days 1–7. Later project days are intentionally outside this review.
 
 This tracker separates design/documentation, implementation, validation and retained evidence. A design item is not marked implemented merely because its target-state specification exists.
 
@@ -16,6 +16,7 @@ This tracker separates design/documentation, implementation, validation and reta
 | Day 4 | D2 — Deployment strategies | Design documented; local Blue-Green demonstration partial | Blue-Green/Canary, Istio, Redis and statistical validation are specified. Local Minikube Blue/Green and manual selector rollback are demonstrated; production traffic management is not. |
 | Day 5 | D3 — Compliance gates | Policy implementation partial | OPA/Rego evaluation, tests, manifest checks and JSON audit evidence are implemented in CI. Cosign, cluster admission enforcement and authenticated independent approval are not implemented. |
 | Day 6 | D4 — Database migration | Strategy and examples documented; application migration partially implemented | Expand-contract strategy and V1–V3 migration work are present. Illustrative large-table backfill, 100M+ row performance testing and end-to-end production rollback are not validated. |
+| Day 7 | D5 — Environment promotion | Strategy and configuration example documented; implementation not yet deployed | Four environments, promotion gates, approval roles, configuration hierarchy, secrets-management approach, test-data controls and audit requirements documented. YAML syntax validated. Automated promotion, environment approvals and secrets-manager integration are not implemented. |
 
 ## Deliverable status
 
@@ -43,9 +44,17 @@ This tracker separates design/documentation, implementation, validation and reta
 - **Validation:** PostgreSQL Testcontainers integration tests pass in GitHub Actions. Run #22 completed 45 unit tests and 15 integration tests (60 total), including coverage for NULL synchronization and rejection of conflicting dual-column writes. [Workflow evidence](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/actions/runs/47675695792). The batch example is documented with bounded batches, per-batch commits, throttling, idempotent predicates and a final consistency check.
 - **Gaps:** The batched procedure has not been executed or load-tested; no 100M+ row benchmark, production-like lock/latency exercise, independent two-version rollout, pgroll proof of concept, contract execution or end-to-end database rollback is claimed. The contract SQL remains a non-applied reference.
 
+### D5 — Environment Promotion
+- **Design:** Dev, Staging, Pre-Production and Production environments, promotion gates, responsibilities, configuration hierarchy, secrets management, test-data controls, audit records and rollback approach documented.
+- **Example:** Environment configuration example created at `docs/05-environment-promotion/examples/environment-config.yaml`; YAML syntax validation passed.
+- **Implementation:** Documentation and illustrative configuration only. No automated multi-environment deployment, production approval gates or Vault integration is claimed.
+- **Gaps:** Environment provisioning, deployment automation, RBAC enforcement, secrets-manager integration and production promotion validation remain outstanding.
+
 ## Evidence checklist
 
 - [x] Research notes and learning-resource references recorded
+- [x] Day 7 environment promotion strategy documented
+- [x] Day 7 environment configuration example created and YAML syntax validated
 - [x] Eight-stage architecture and editable diagram source present
 - [x] Eight stage-detail specifications present
 - [x] GitHub Actions workflow present

@@ -1,0 +1,79 @@
+# NovaPay environment configuration example.
+# Illustrative configuration only; not currently wired into CI/CD.
+# Never place real credentials or passwords in this file.
+
+apiVersion: novapay.example/v1
+kind: EnvironmentConfiguration
+
+base:
+  application:
+    name: novapay-payments-api
+    port: 8080
+    health:
+      readinessPath: /actuator/health/readiness
+      livenessPath: /actuator/health/liveness
+  deployment:
+    replicas: 1
+  logging:
+    level: INFO
+
+environments:
+  dev:
+    deployment:
+      replicas: 1
+    application:
+      profile: dev
+    database:
+      host: postgres.dev.example.internal
+      name: novapay_dev
+      secretRef: secret/data/novapay/dev/payments-db
+    dataPolicy:
+      type: synthetic
+
+  staging:
+    deployment:
+      replicas: 2
+    application:
+      profile: staging
+    database:
+      host: postgres.staging.example.internal
+      name: novapay_staging
+      secretRef: secret/data/novapay/staging/payments-db
+    dataPolicy:
+      type: synthetic-or-masked
+
+  preprod:
+    deployment:
+      replicas: 2
+    application:
+      profile: preprod
+    database:
+      host: postgres.preprod.example.internal
+      name: novapay_preprod
+      secretRef: secret/data/novapay/preprod/payments-db
+    dataPolicy:
+      type: synthetic-or-approved-masked
+
+  prod:
+    deployment:
+      replicas: 3
+    application:
+      profile: prod
+    database:
+      host: postgres.prod.example.internal
+      name: novapay_prod
+      secretRef: secret/data/novapay/prod/payments-db
+    dataPolicy:
+      type: authorised-production-data
+    security:
+      requireApproval: true
+      restrictedAccess: true
+
+serviceOverrides:
+  payments-api:
+    application:
+      requestTimeoutSeconds: 30
+    deployment:
+      rollingUpdate:
+        maxUnavailable: 0
+        maxSurge: 1
