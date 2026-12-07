@@ -1,7 +1,8 @@
 # NovaPay Deliverable Tracker
 
 **Review date:** 7 December 2026
-**Repository branch:** `main`  
+**Review branch:** `feat/day3-security-enforcement`
+**Baseline branch:** `main`
 **Scope:** Days 1–7. Later project days are intentionally outside this review.
 
 This tracker separates design/documentation, implementation, validation and retained evidence. A design item is not marked implemented merely because its target-state specification exists.
@@ -12,7 +13,7 @@ This tracker separates design/documentation, implementation, validation and reta
 |---|---|---|---|
 | Day 1 | Research foundation | Complete | RBI, PCI DSS and DORA research recorded; NovaPay scenario reviewed; TechWorld with Nana CI/CD video watched; source verification and regulatory applicability caveats documented. |
 | Day 2 | D1 — Pipeline architecture | Complete | Eight-stage architecture v1, editable Draw.io source and matching high-resolution PNG completed. Eight stage specifications and all five required research topics documented. Target-state design is distinguished from implemented capabilities. |
-| Day 3 | D1 — Stage specifications and CI | Specifications documented; CI implementation partial | GitHub Actions builds/tests, Docker smoke test, Syft SBOM, non-blocking Trivy baseline, OWASP ZAP API baseline scan with retained reports, branch-scoped SonarQube analysis and independent OPA policy job are implemented. ZAP finding thresholds and automated deployment are not implemented. |
+| Day 3 | D1 — Stage specifications and CI | CI security enforcement implemented and PR CI validation passed; remaining deliverables partial | GitHub Actions builds/tests, Docker smoke test, Syft SPDX SBOM, Trivy HIGH/CRITICAL report enforcement, OWASP ZAP API baseline with High-risk report enforcement, security report-gate unit tests and independent OPA policy job are implemented. Authenticated DAST, licence enforcement, Pact contract testing and automated deployment remain outstanding. |
 | Day 4 | D2 — Deployment strategies | Design documented; local Blue-Green demonstration partial | Blue-Green/Canary, Istio, Redis and statistical validation are specified. Local Minikube Blue/Green and manual selector rollback are demonstrated; production traffic management is not. |
 | Day 5 | D3 — Compliance gates | Policy implementation partial | OPA/Rego evaluation, tests, manifest checks and JSON audit evidence are implemented in CI. Cosign, cluster admission enforcement and authenticated independent approval are not implemented. |
 | Day 6 | D4 — Database migration | Strategy and examples documented; application migration partially implemented | Expand-contract strategy and V1–V3 migration work are present. Illustrative large-table backfill, 100M+ row performance testing and end-to-end production rollback are not validated. |
@@ -22,9 +23,9 @@ This tracker separates design/documentation, implementation, validation and reta
 
 ### D1 — Pipeline Architecture and CI/CD
 - **Design:** Eight stages, stage inputs/outputs, gates, failure paths, target timings and tool rationale documented.
-- **Implementation:** Maven build/test, Docker smoke test, Syft SBOM, non-blocking Trivy baseline, OWASP ZAP API baseline scan and report retention, branch-scoped SonarQube analysis (including the active feature branch) and independent OPA policy job implemented.
-- **Validation:** Local `mvn clean verify` passed 61 tests (45 unit and 16 integration), including malformed-query and security-header regression coverage. GitHub Actions PR Run #26 passed Build and Test, OPA Policy Gate and Docker Smoke/Security; ZAP JSON/HTML reports were retained as an artifact. Run #26 predates the latest API error-handling and response-header fixes, so a fresh CI/ZAP run is still required to validate those fixes.
-- **Gaps:** Trivy vulnerability thresholds and ZAP Critical/High finding thresholds are not blocking; authenticated DAST and automated deployment are absent; Sonar requires the self-hosted runner and configured secrets on this feature branch; actual repository branch-protection settings are not established by workflow YAML.
+- **Implementation:** Maven build/test, Docker smoke test, Syft SPDX SBOM, Trivy vulnerability scanning with a separate report gate that blocks HIGH and CRITICAL findings, OWASP ZAP API baseline scanning with a separate report gate that blocks High-risk findings, branch-scoped SonarQube analysis and an independent OPA policy job are implemented. The security report gate also blocks missing, malformed, empty or invalid reports. Licence enforcement is not implemented.
+- **Validation:** The security report-gate implementation passed 14 local Python unit tests and Python compilation checks. The feature-branch pull request checks for the security-enforcement changes passed. SonarQube analysis did not run on this feature branch under the current workflow conditions.
+- **Gaps:** Authenticated DAST, licence-policy enforcement, automated deployment, image signing and production admission enforcement are not implemented. The SonarQube job is branch-scoped and does not run on `feat/day3-security-enforcement` under the current workflow conditions. Actual repository branch-protection settings and required-review configuration must be verified separately from workflow YAML.
 
 ### D2 — Deployment Strategies
 - **Design:** Blue-Green and Canary strategies, traffic progression, draining, metrics and rollback conditions documented.

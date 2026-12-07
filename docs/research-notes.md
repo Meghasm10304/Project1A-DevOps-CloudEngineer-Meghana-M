@@ -112,7 +112,7 @@ This fictional NovaPay assessment uses synthetic payment data. It does not estab
 | Requirement | Control intent (summary) | NovaPay project evidence and status | Limitation |
 |---|---|---|---|
 | 6.2 | Secure software development practices, including secure coding and code review | SonarQube analysis is integrated into CI | SonarQube analysis alone does not demonstrate every 6.2 control |
-| 6.3 | Identify, assess and manage security vulnerabilities in software components | Trivy scanning and Syft SBOM generation are present in the pipeline | Current Trivy configuration is non-blocking (`exit-code: 0`); it is not a blocking critical-vulnerability gate |
+| 6.3 | Identify, assess and manage security vulnerabilities in software components | Trivy scanning, Syft SBOM generation and a separate Trivy report gate are implemented in CI. The gate blocks HIGH and CRITICAL findings. | LOW, MEDIUM and UNKNOWN findings are report-only. Licence-policy enforcement and a vulnerability exception approval process are not implemented. These controls do not establish PCI DSS compliance. |
 | 6.4 | Protect public-facing web applications against attacks | Security testing is included in the proposed architecture | Requirement 6.4.2 addresses automated technical solutions to detect and prevent web-based attacks; 6.4.3 addresses payment-page script authorisation and tamper/change detection. An unauthenticated, OpenAPI-driven OWASP ZAP API baseline scan is implemented in CI. It does not demonstrate all applicable 6.4 controls, and no 6.4 control is claimed as satisfied |
 | 6.5 | Manage changes securely through documented change-control practices | CI workflow and change-related documentation exist | Independent dual approval and enforced branch-protection evidence have not been demonstrated |
 | 10.2 | Record and retain relevant audit-log events | OPA audit-evidence JSON and schema validation exist | Generated JSON evidence is not, by itself, proof of complete, protected or immutable audit logging |
@@ -121,7 +121,7 @@ This fictional NovaPay assessment uses synthetic payment data. It does not estab
 ### Interpretation
 
 - SonarQube is used for code analysis; it is not a complete PCI DSS secure-development programme.
-- Trivy findings are collected, but the current non-zero-tolerant configuration does not block the pipeline on vulnerabilities.
+- Trivy scanning and severity-based report enforcement are implemented. HIGH and CRITICAL findings block the CI security gate; LOW, MEDIUM and UNKNOWN findings are report-only. This does not implement licence enforcement or a complete vulnerability-management programme.
 - OWASP ZAP API baseline scanning is implemented in CI, but it is not a substitute for authenticated testing, a complete penetration-testing programme or all applicable PCI DSS controls.
 - OPA-generated audit evidence supports policy traceability, but must not be described as immutable or comprehensive PCI audit logging.
 - A successful CI run is not evidence of PCI DSS compliance or certification.
@@ -208,11 +208,11 @@ The SonarQube project has reported a passed quality gate. This result is evidenc
 
 | Tool | Purpose | NovaPay relevance |
 |---|---|---|
-| Trivy | Scans container images, filesystems, repositories and configuration for vulnerabilities and misconfigurations | Used in CI; current vulnerability scan is non-blocking |
+| Trivy | Scans container images, filesystems, repositories and configuration for vulnerabilities and misconfigurations | Used in CI; a separate report gate blocks HIGH and CRITICAL findings. LOW, MEDIUM and UNKNOWN findings are report-only |
 | Grype | Scans container images and filesystems for known vulnerabilities | Researched alternative; not the selected scanner |
 | Syft | Generates software bills of materials (SBOMs) | Used separately to generate SPDX SBOM evidence |
 
-A scanner's presence in CI does not automatically make it a blocking security gate. The configured severity thresholds, exit behaviour, exceptions and workflow dependencies must be inspected.
+A scanner's presence in CI does not automatically make it a blocking security gate. In the current NovaPay workflow, the Trivy action is configured with `exit-code: '0'` to allow report generation and evidence upload. A separate Python report gate evaluates the JSON output and blocks HIGH and CRITICAL findings. The ZAP API baseline scan uses a separate report gate that blocks High-risk findings (`riskcode=3`). These are CI security gates, not automated production deployment or admission-control gates.
 
 ### 5.5 Open Policy Agent and Rego
 
@@ -286,7 +286,7 @@ The following resources support the research and implementation work. Official d
 | DORA metrics | Five metrics and 2024 benchmark context documented | No representative production DORA measurements |
 | GitHub Actions | Architecture patterns researched | CI workflow implemented; verify each job in workflow |
 | SonarQube | Compared with Semgrep | SonarQube integrated |
-| Trivy and Syft | Compared with Grype and SBOM concepts | Trivy and Syft integrated; Trivy scan is currently non-blocking |
+| Trivy and Syft | Compared with Grype and SBOM concepts | Trivy and Syft integrated; separate report gate blocks HIGH and CRITICAL Trivy findings. Licence enforcement is not implemented |
 | OPA/Rego | Policy-as-Code design researched | Policies, tests and evidence generation implemented |
 | Argo CD | GitOps sync strategies researched | Not deployed |
 | Istio and Canary | Progressive delivery researched | Not implemented |

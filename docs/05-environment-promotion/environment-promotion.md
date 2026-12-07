@@ -231,7 +231,9 @@ Application rollback does not automatically reverse database schema changes. Dat
 | SonarQube quality gate | Implemented |
 | OPA policy validation in CI | Implemented |
 | Container build, smoke test, and SBOM | Implemented |
-| Trivy baseline scan | Implemented; currently non-blocking |
+| Trivy vulnerability scan and report gate | Implemented; HIGH and CRITICAL findings block CI, while LOW, MEDIUM and UNKNOWN findings are report-only |
+| OWASP ZAP API baseline and report gate | Implemented; High-risk findings block CI, while Informational, Low and Medium findings are report-only |
+| Security report artifact retention | Implemented; SBOM and Trivy/ZAP reports retained for 30 days |
 | Local Minikube Blue-Green demonstration | Implemented and tested |
 | Four independent deployment environments | Not implemented |
 | Automated artifact promotion | Not implemented |

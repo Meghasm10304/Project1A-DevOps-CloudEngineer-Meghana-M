@@ -1,114 +1,140 @@
-
 # Stage 4: Dependency & Container Scanning
 
 ## Objective
-Identify vulnerable dependencies, container packages, and license risks before an image is approved for release.
+
+Identify vulnerable dependencies and container packages before an image is approved for release. Generate a Software Bill of Materials (SBOM) to support component inventory and vulnerability investigation.
 
 ## Tools
+
 | Tool | Purpose |
 |---|---|
-| Trivy | Scan dependencies, filesystems, and container images |
-| Syft | Generate Software Bill of Materials (SBOM) |
-| GitHub Actions | Automate scanning and reporting |
+| Trivy | Scan container packages and application libraries for known vulnerabilities |
+| Syft | Generate a Software Bill of Materials (SBOM) |
+| GitHub Actions | Automate scanning, policy evaluation and evidence retention |
+| Python security report gate | Enforce the configured Trivy severity threshold |
 
-**Why these tools?** Trivy provides vulnerability and license scanning, while Syft generates a detailed inventory of software components.
+Trivy provides vulnerability findings, while Syft generates an inventory of software components. A separate Python report gate evaluates the Trivy JSON report because the Trivy action itself is configured with `exit-code: '0'`.
 
 ## Inputs
+
 - Application source code and dependency manifests.
-- Maven dependency tree and resolved dependency versions.
 - Dockerfile and base-image reference.
-- Built Docker image and image digest.
-- Approved vulnerability and software license policies.
+- Built Docker image.
+- Trivy JSON scan report.
+- Security threshold implemented in the report-gate script.
 
 ## Process
-1. Scan application dependencies using Trivy.
-2. Generate an SBOM in CycloneDX or SPDX format using Syft.
-3. Build and scan the Docker image.
-4. Evaluate vulnerabilities and licenses against security policies.
-5. Publish scan reports and the SBOM as pipeline artifacts.
 
-## Quality Gates
-- Critical vulnerabilities: 0.
-- High vulnerabilities with CVSS greater than 8.0: 0.
-- Dependencies must comply with the approved license policy.
-- GPL, AGPL, and SSPL licenses must be flagged for review and approval.
-- Unknown or unapproved licenses must block release until reviewed.
-- Base images must use approved sources and traceable version references.
-- Scan results and SBOM must be generated successfully.
-- Security findings must not be silently ignored or suppressed.
+1. Build the application container image.
+2. Generate an SPDX JSON SBOM using Syft.
+3. Scan operating-system packages and application libraries with Trivy.
+4. Upload the SBOM and Trivy report as workflow evidence.
+5. Evaluate the Trivy JSON report using the Python security report gate.
+6. Fail the Docker security job when a blocking finding or invalid report condition is detected.
+
+## Implemented Security Enforcement
+
+The current CI policy is:
+
+| Trivy finding | Behaviour |
+|---|---|
+| CRITICAL | Blocks the security gate |
+| HIGH | Blocks the security gate |
+| MEDIUM | Report-only |
+| LOW | Report-only |
+| UNKNOWN | Report-only |
+
+The gate blocks the job if the report is missing, invalid JSON, structurally malformed, empty, or contains an unrecognised severity value.
+
+The implemented policy blocks all HIGH and CRITICAL findings. It does not apply a separate CVSS score threshold.
+
+## Design Targets Not Yet Implemented
+
+The following remain target-state controls and must not be represented as implemented:
+
+- Dependency and container licence-policy enforcement.
+- Blocking GPL, AGPL, SSPL or unknown licences.
+- Mandatory approval and expiry tracking for licence exceptions.
+- An integrated vulnerability exception and suppression approval workflow.
+- Independent approval of security exceptions.
 
 ## Failure Handling
-- Critical or policy-blocking vulnerability: block pipeline progression.
-- High-risk dependency: upgrade, replace, or document an approved exception.
-- Restricted license: review and obtain approval before proceeding.
-- Scanner failure: inspect logs and retry after resolving the issue.
+
+- HIGH or CRITICAL finding: fail the security gate; investigate and remediate before the pipeline can proceed.
+- Missing or invalid report: fail the security gate because the scan evidence cannot be evaluated.
+- Empty report: fail the security gate because the expected scan results are absent.
+- Unknown severity value: fail the security gate rather than silently accepting an unrecognised result.
+- Scanner or database download failure: inspect logs and resolve the underlying issue.
+- SBOM generation failure: treat the release evidence as incomplete.
+- A rerun does not remediate a confirmed vulnerability.
 
 ## Retry and Skip Logic
-- Retry transient scanner, database download, or registry failures once.
-- Do not retry confirmed vulnerability or license-policy violations without remediation.
+
+- Retry transient scanner, database-download or registry failures only after investigating the cause.
+- Do not retry confirmed vulnerability findings as a substitute for remediation.
 - Do not skip dependency or container scanning for release images.
-- If SBOM generation fails, block release progression.
-- Any approved exception must include documented justification and authorization.
+- Do not treat an empty or missing report as a successful scan.
+- Licence exceptions are not currently automated because licence enforcement is not implemented.
 
 ## Output
-- Dependency and container scan reports.
-- CycloneDX or SPDX SBOM.
-- Vulnerability and license findings.
+
+- Trivy JSON vulnerability report.
+- SPDX JSON SBOM.
+- GitHub Actions security artifact.
+- Security gate result.
 
 ## Implementation Status
 
-- CI generates an SPDX JSON SBOM with Syft and scans the Docker image with Trivy.
-- Trivy is configured with `exit-code: '0'` across UNKNOWN, LOW, MEDIUM, HIGH and CRITICAL severities. This is baseline collection, not a blocking vulnerability gate.
-- The SBOM and Trivy JSON report are uploaded as `novapay-container-security-reports` with 30-day retention.
-- The documented Critical/High CVSS and licence thresholds are target controls; the current Trivy step does not enforce them.
-
-## SLA
-Design target: approximately 3–5 minutes, depending on image size and dependency count. This is not a measured or enforced CI SLA.
-
-## Audit Evidence
-Git SHA, image digest, Trivy report, SBOM, vulnerability findings, license results, and workflow run ID.
-
-## Implementation Status and Verified Configuration
-
-**Status:** SBOM generation and non-blocking Trivy scanning are implemented in CI. The proposed blocking vulnerability and licence gates are not currently enforced.
+**Status: Vulnerability scanning, SBOM generation and severity-based report enforcement are implemented in the CI workflow. Licence enforcement remains unimplemented.**
 
 ### Verified configuration
 
-| Component | Verified configuration |
+| Component | Configuration |
 |---|---|
 | Vulnerability scanner | `aquasecurity/trivy-action@v0.36.0` |
 | SBOM generator | `anchore/sbom-action@v0.24.3` |
 | SBOM format | SPDX JSON |
 | Scan coverage | Operating-system packages and application libraries |
 | Trivy severity selection | UNKNOWN, LOW, MEDIUM, HIGH and CRITICAL |
-| Trivy exit behaviour | `exit-code: '0'` |
+| Trivy action exit behaviour | `exit-code: '0'` |
+| Separate enforcement | `pipeline/security/scripts/report_gate.py` |
+| Blocking Trivy severities | HIGH and CRITICAL |
 
 ### Implemented behaviour
-- Trivy runs in GitHub Actions and collects vulnerability findings.
-- Syft, through the Anchore SBOM action, generates an SPDX JSON software bill of materials.
-- Scan outputs and SBOM evidence are available for workflow review and artifact retention.
+
+- Trivy runs in GitHub Actions and generates a JSON vulnerability report.
+- The Trivy action uses `exit-code: '0'` to allow report generation and evidence upload before separate policy evaluation.
+- Syft generates an SPDX JSON SBOM.
+- The Python report gate evaluates the Trivy JSON report and fails for HIGH or CRITICAL findings.
+- LOW, MEDIUM and UNKNOWN findings are retained as report-only findings.
+- Missing, malformed, empty or unrecognised report data causes the gate to fail.
+- Security report-gate unit tests are included in the CI workflow.
 
 ### Artifact retention
 
-- The workflow uploads the SBOM and Trivy report as the `novapay-container-security-reports` artifact.
-- The separate upload step retains this artifact for 30 days.
+- The workflow uploads the SBOM and security reports as `novapay-container-security-reports`.
+- The artifact includes the SBOM, Trivy JSON report and ZAP JSON/HTML reports.
+- The separate upload step retains the artifact for 30 days.
 - The SBOM action has `upload-artifact: false`; the separate GitHub Actions upload step performs the artifact upload.
-- The configured missing-file behaviour is `warn`, so artifact availability should be checked in each workflow run.
+- The upload step runs before the report-gate steps so evidence can be retained even when a gate fails.
+- The configured missing-file behaviour is `warn`; check artifact contents in each workflow run.
+
+### Pipeline impact
+
+The Trivy report gate runs in the `docker-smoke` job. The image-publishing job depends on `docker-smoke` as well as the other required CI jobs. A failed Docker security gate therefore prevents the dependent image-publishing job from proceeding.
+
+This is CI enforcement and a prerequisite for GHCR publishing on the main branch. It is not an automated deployment or production admission-control gate.
 
 ### Enforcement limitations
-The current Trivy `exit-code: '0'` setting makes the scan non-blocking for vulnerability findings. Therefore, the proposed gates below must not be described as enforced by the current workflow:
-- Zero critical vulnerabilities.
-- Zero high vulnerabilities above CVSS 8.0.
-- Blocking licence policy for GPL, AGPL, SSPL or unknown licences.
-- Mandatory approval of restricted licences.
 
-The architecture's target thresholds remain valid design requirements, but enforcement requires explicit scanner configuration and a failing exit behaviour or a separate policy evaluation step.
+The following are not implemented:
 
-### Failure and retry behaviour
-- Trivy database download, registry access or runner failure: inspect the error and retry once if the failure is transient.
-- Confirmed vulnerability finding: assess severity, exploitability and remediation; do not treat a rerun as remediation.
-- SBOM generation failure: investigate the generator and input image/source; release evidence is incomplete until a valid SBOM is produced.
-- A non-blocking scan result must not be interpreted as a security approval.
+- Licence-policy enforcement.
+- Automated vulnerability exception approval.
+- Production cluster admission enforcement.
+- Image signing and signature verification.
+- Automated deployment approval.
 
 ### Evidence
-Retain the commit SHA, image reference and digest where available, Trivy version/action reference, scan report, SPDX SBOM, workflow run ID and timestamps. Record separately whether a scan was informational or configured as a blocking gate.
+
+Retain the commit SHA, image reference and digest where available, Trivy report, SPDX SBOM, workflow run ID, artifact reference and gate result. Record report-only findings separately from blocking findings.
