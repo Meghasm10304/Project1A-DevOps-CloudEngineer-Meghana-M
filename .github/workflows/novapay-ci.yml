@@ -3,7 +3,7 @@ name: NovaPay CI Pipeline
 
 on:
   push:
-    branches: 
+    branches:
       - main
       - fix/spring-boot-4-security-upgrade
       - feature/zero-downtime-db-migration
@@ -110,13 +110,17 @@ jobs:
             -H 'Content-Type: application/json' \
             -d '{"senderAccount":"ACC100001","receiverAccount":"ACC200002","amount":10.50,"currency":"USD"}'
 
+
       # Stage 6: OWASP ZAP API DAST baseline against the disposable CI stack.
       - name: OWASP ZAP API scan (baseline)
         id: zap-api
         continue-on-error: true
         run: |
+          mkdir -p zap-reports
+          chmod 777 zap-reports
+
           docker run --rm --network host \
-            -v "$PWD:/zap/wrk/:rw" \
+            -v "$PWD/zap-reports:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-api-scan.py \
               -t http://127.0.0.1:8080/v3/api-docs \
@@ -124,6 +128,11 @@ jobs:
               -J /zap/wrk/novapay-zap-report.json \
               -r /zap/wrk/novapay-zap-report.html \
               -I
+
+          test -s zap-reports/novapay-zap-report.json
+          test -s zap-reports/novapay-zap-report.html
+
+          echo "PASS: ZAP JSON and HTML reports generated."
 
       - name: Verify image tag and revision
         env:
@@ -164,10 +173,16 @@ jobs:
           path: |
             app/novapay-sbom.spdx.json
             app/trivy-results.json
-            app/novapay-zap-report.json
-            app/novapay-zap-report.html
+            app/zap-reports/novapay-zap-report.json
+            app/zap-reports/novapay-zap-report.html
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Enforce ZAP scan and report generation
+        if: always() && steps.zap-api.outcome == 'failure'
+        run: |
+          echo "ERROR: ZAP API scan or report generation failed."
+          exit 1
 
       - name: Show logs on failure
         if: failure()
