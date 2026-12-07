@@ -4,6 +4,7 @@ import unittest
 from pipeline.security.scripts.report_gate import (
     validate_trivy_report,
     validate_zap_report,
+    validate_license_report,
 )
 
 
@@ -143,6 +144,97 @@ class ZapReportGateTests(unittest.TestCase):
 
     def test_empty_sites_is_rejected(self):
         self.assertTrue(validate_zap_report({"site": []}))
+
+
+class LicenseReportGateTests(unittest.TestCase):
+
+    def report(self, *licenses):
+        return {
+            "bomFormat": "CycloneDX",
+            "specVersion": "1.6",
+            "components": [
+                {
+                    "group": "com.example",
+                    "name": "test-library",
+                    "version": "1.0.0",
+                    "licenses": [
+                        {"license": {"id": license_id}}
+                        for license_id in licenses
+                    ]
+                }
+            ]
+        }
+
+    def test_permissive_license_passes(self):
+        self.assertEqual(
+            validate_license_report(self.report("Apache-2.0")), []
+        )
+
+    def test_gpl_only_is_blocked(self):
+        errors = validate_license_report(self.report("GPL-2.0-only"))
+        self.assertTrue(any("prohibited" in error for error in errors))
+
+    def test_agpl_is_blocked(self):
+        errors = validate_license_report(self.report("AGPL-3.0-only"))
+        self.assertTrue(any("prohibited" in error for error in errors))
+
+    def test_sspl_is_blocked(self):
+        errors = validate_license_report(self.report("SSPL-1.0"))
+        self.assertTrue(any("prohibited" in error for error in errors))
+
+    def test_gpl_classpath_exception_requires_review(self):
+        errors = validate_license_report(
+            self.report("GPL-2.0-with-classpath-exception")
+        )
+        self.assertTrue(any("legal review" in error for error in errors))
+        self.assertFalse(any("prohibited" in error for error in errors))
+
+    def test_dual_licensed_dependency_requires_review(self):
+        errors = validate_license_report(
+            self.report("EPL-2.0", "LGPL-2.1-only")
+        )
+        self.assertTrue(any("legal review" in error for error in errors))
+
+    def test_missing_license_metadata_requires_review(self):
+        report = self.report("Apache-2.0")
+        del report["components"][0]["licenses"]
+
+        errors = validate_license_report(report)
+        self.assertTrue(any("legal review" in error for error in errors))
+
+    def test_invalid_root_is_rejected(self):
+        self.assertTrue(validate_license_report([]))
+
+    def test_missing_components_is_rejected(self):
+        self.assertTrue(validate_license_report({"bomFormat": "CycloneDX"}))
+
+    def test_four_review_findings_are_reported(self):
+        report = {
+            "components": [
+                {"name": "logback-classic", "licenses": [
+                    {"license": {"id": "EPL-2.0"}},
+                    {"license": {"id": "LGPL-2.1-only"}}
+                ]},
+                {"name": "logback-core", "licenses": [
+                    {"license": {"id": "EPL-2.0"}},
+                    {"license": {"id": "LGPL-2.1-only"}}
+                ]},
+                {"name": "jakarta-annotation", "licenses": [
+                    {"license": {"id": "EPL-2.0"}},
+                    {"license": {"id": "GPL-2.0-with-classpath-exception"}}
+                ]},
+                {"name": "jakarta-transaction", "licenses": [
+                    {"license": {"id": "EPL-2.0"}},
+                    {"license": {"id": "GPL-2.0-with-classpath-exception"}}
+                ]}
+            ]
+        }
+
+        errors = validate_license_report(report)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("4 component(s) require legal review", errors[0])
+        self.assertFalse(any("prohibited licences" in e for e in errors))
+
 
 
 if __name__ == "__main__":

@@ -1,20 +1,50 @@
+
 #!/usr/bin/env python3
 """Fail-closed severity gates for Trivy and OWASP ZAP JSON reports."""
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 
-BLOCKING_TRIVY_SEVERITIES = {"HIGH", "CRITICAL"}
+CVSS_HIGH_THRESHOLD = 8.0
 VALID_TRIVY_SEVERITIES = {
     "UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"
 }
 
 
+def get_cvss_score(vulnerability):
+    """Return the highest available CVSS v3 score, or None."""
+    cvss_data = vulnerability.get("CVSS")
+
+    if not isinstance(cvss_data, dict) or not cvss_data:
+        return None
+
+    scores = []
+
+    for source_data in cvss_data.values():
+        if not isinstance(source_data, dict):
+            continue
+
+        score = source_data.get("V3Score")
+        if score is None:
+            continue
+
+        try:
+            score = float(score)
+        except (TypeError, ValueError):
+            continue
+
+        if 0.0 <= score <= 10.0:
+            scores.append(score)
+
+    return max(scores) if scores else None
+
+
 def validate_trivy_report(report):
-    """Return errors for malformed reports or HIGH/CRITICAL vulnerabilities."""
+    """Block Critical and High vulnerabilities above CVSS 8.0."""
     errors = []
 
     if not isinstance(report, dict):
@@ -81,18 +111,39 @@ def validate_trivy_report(report):
                 )
                 continue
 
-            if severity in BLOCKING_TRIVY_SEVERITIES:
+            vulnerability_id = vulnerability.get(
+                "VulnerabilityID", "unknown ID"
+            )
+
+            if severity == "CRITICAL":
                 blocking_findings.append(
-                    "{}: {} ({})".format(
-                        severity,
-                        vulnerability.get("VulnerabilityID", "unknown ID"),
-                        target
+                    "CRITICAL: {} ({})".format(
+                        vulnerability_id, target
                     )
                 )
 
+            elif severity == "HIGH":
+                cvss_score = get_cvss_score(vulnerability)
+
+                if cvss_score is None:
+                    blocking_findings.append(
+                        "HIGH: {} ({}) - missing valid CVSS v3 score".format(
+                            vulnerability_id, target
+                        )
+                    )
+                elif cvss_score > CVSS_HIGH_THRESHOLD:
+                    blocking_findings.append(
+                        "HIGH: {} ({}) - CVSS {:.1f} > {:.1f}".format(
+                            vulnerability_id,
+                            target,
+                            cvss_score,
+                            CVSS_HIGH_THRESHOLD
+                        )
+                    )
+
     if blocking_findings:
         errors.append(
-            "Trivy blocking findings (HIGH/CRITICAL): {}".format(
+            "Trivy blocking findings: {}".format(
                 "; ".join(blocking_findings)
             )
         )
@@ -100,7 +151,9 @@ def validate_trivy_report(report):
     if not errors:
         print(
             "PASS: Trivy report valid; {} vulnerabilities reviewed; "
-            "no HIGH or CRITICAL findings.".format(vulnerability_count)
+            "no Critical or High findings above CVSS {:.1f}.".format(
+                vulnerability_count, CVSS_HIGH_THRESHOLD
+            )
         )
 
     return errors
@@ -192,14 +245,140 @@ def validate_zap_report(report):
     return errors
 
 
+
+REVIEW_LICENSE_PREFIXES = ("LGPL-",)
+
+
+def validate_license_report(report):
+    """Block prohibited licences and flag ambiguous or dual licences."""
+    if not isinstance(report, dict):
+        return ["CycloneDX report root must be a JSON object."]
+
+    components = report.get("components")
+    if not isinstance(components, list) or not components:
+        return ["CycloneDX report must contain a non-empty components array."]
+
+    blocking = []
+    review = []
+
+    for component in components:
+        if not isinstance(component, dict):
+            review.append("Invalid component entry")
+            continue
+
+        name = "{}:{}:{}".format(
+            component.get("group", "unknown"),
+            component.get("name", "unknown"),
+            component.get("version", "unknown")
+        )
+
+        entries = component.get("licenses")
+
+        if not isinstance(entries, list) or not entries:
+            review.append("{} - missing licence metadata".format(name))
+            continue
+
+        identifiers = []
+        invalid_metadata = False
+
+        for entry in entries:
+            if not isinstance(entry, dict):
+                invalid_metadata = True
+                continue
+
+            license_data = entry.get("license")
+            expression = entry.get("expression")
+
+            if isinstance(license_data, dict):
+                value = license_data.get("id") or license_data.get("name")
+            elif isinstance(expression, str):
+                value = expression
+            else:
+                value = None
+
+            if not isinstance(value, str) or not value.strip():
+                invalid_metadata = True
+                continue
+
+            identifiers.append(value.strip())
+
+        if invalid_metadata or not identifiers:
+            review.append("{} - incomplete or unrecognized licence metadata".format(name))
+            continue
+
+        normalized = [value.upper() for value in identifiers]
+        combined = " ".join(normalized)
+
+        if "NOASSERTION" in combined or "UNKNOWN" in combined:
+            review.append("{} - unknown licence".format(name))
+            continue
+
+        has_sspl_or_agpl = any(
+            re.search(r"\b(?:SSPL-1\.0|AGPL-[A-Z0-9.-]+)\b", value)
+            for value in normalized
+        )
+
+        if has_sspl_or_agpl:
+            blocking.append("{} - {}".format(name, "; ".join(identifiers)))
+            continue
+
+        gpl_entries = [
+            value for value in normalized
+            if re.search(r"\bGPL-[A-Z0-9.-]+\b", value)
+        ]
+
+        if gpl_entries:
+            has_exception = any(
+                "CLASSPATH-EXCEPTION" in value or "WITH " in value
+                for value in gpl_entries
+            )
+            has_alternative = len(identifiers) > 1
+
+            if has_exception or has_alternative:
+                review.append("{} - {}".format(name, "; ".join(identifiers)))
+            else:
+                blocking.append("{} - {}".format(name, "; ".join(identifiers)))
+            continue
+
+        if any(
+            any(value.startswith(prefix) for prefix in REVIEW_LICENSE_PREFIXES)
+            for value in normalized
+        ):
+            review.append("{} - {}".format(name, "; ".join(identifiers)))
+
+    for item in blocking:
+        print("BLOCK: {}".format(item))
+
+    for item in review:
+        print("REVIEW: {}".format(item))
+
+    if blocking or review:
+        errors = []
+        if blocking:
+            errors.append(
+                "{} component(s) use prohibited licences.".format(len(blocking))
+            )
+        if review:
+            errors.append(
+                "{} component(s) require legal review.".format(len(review))
+            )
+        return errors
+
+    print(
+        "PASS: {} components reviewed; no prohibited or review-needed "
+        "licences found.".format(len(components))
+    )
+    return []
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate Trivy or OWASP ZAP JSON security reports."
+        description="Validate Trivy, ZAP and CycloneDX security reports."
     )
     parser.add_argument(
         "scanner",
-        choices=("trivy", "zap"),
-        help="Scanner report format to validate."
+        choices=("trivy", "zap", "license"),
+        help="Scanner or SBOM report format to validate."
     )
     parser.add_argument(
         "report",
@@ -227,11 +406,12 @@ def main():
         )
         return 1
 
-    validator = (
-        validate_trivy_report
-        if args.scanner == "trivy"
-        else validate_zap_report
-    )
+    validators = {
+        "trivy": validate_trivy_report,
+        "zap": validate_zap_report,
+        "license": validate_license_report,
+    }
+    validator = validators[args.scanner]
 
     errors = validator(report)
 

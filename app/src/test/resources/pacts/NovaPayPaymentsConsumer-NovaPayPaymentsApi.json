@@ -1,0 +1,123 @@
+{
+  "consumer": {
+    "name": "NovaPayPaymentsConsumer"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "com.novapay.contract.PaymentApiConsumerPactTest.consumerCanCreatePayment(MockServer)",
+        "text": [
+
+        ]
+      },
+      "description": "a valid request to create a payment",
+      "key": "2070c72",
+      "pending": false,
+      "providerStates": [
+        {
+          "name": "payment creation is available"
+        }
+      ],
+      "request": {
+        "body": {
+          "content": {
+            "amount": 125.50,
+            "currency": "INR",
+            "receiverAccount": "9876543210",
+            "senderAccount": "1234567890"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/v1/payments"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "amount": 125.5,
+            "createdAt": "2026-12-07T21:33:52.123Z",
+            "currency": "INR",
+            "paymentId": "e2490de5-5bd3-43d5-b7c4-526e33f71304",
+            "receiverAccount": "9876543210",
+            "senderAccount": "1234567890",
+            "status": "PENDING",
+            "updatedAt": "2026-12-07T21:33:52.123Z"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "generators": {
+          "body": {
+            "$.paymentId": {
+              "type": "Uuid"
+            }
+          }
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.amount": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            },
+            "$.createdAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            },
+            "$.paymentId": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                }
+              ]
+            },
+            "$.updatedAt": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.7.7"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "NovaPayPaymentsApi"
+  }
+}
