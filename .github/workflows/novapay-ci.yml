@@ -7,6 +7,7 @@ on:
       - main
       - fix/spring-boot-4-security-upgrade
       - feature/zero-downtime-db-migration
+      - feat/day3-security-enforcement
     paths:
       - 'app/**'
       - 'k8s/novapay/**'
@@ -286,7 +287,7 @@ jobs:
   sonar-analysis:
     name: SonarQube Analysis
     needs: build-test
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/spring-boot-4-security-upgrade' || github.ref == 'refs/heads/feature/zero-downtime-db-migration')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/spring-boot-4-security-upgrade' || github.ref == 'refs/heads/feature/zero-downtime-db-migration' || github.ref == 'refs/heads/feat/day3-security-enforcement')
     runs-on: [self-hosted, Linux, X64, sonarqube]
 
     steps:
