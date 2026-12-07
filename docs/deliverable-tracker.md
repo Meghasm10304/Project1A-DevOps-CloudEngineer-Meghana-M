@@ -1,7 +1,7 @@
 # NovaPay Deliverable Tracker
 
 **Review date:** 7 December 2026
-**Repository branch:** `feature/zero-downtime-db-migration`  
+**Repository branch:** `main`  
 **Scope:** Days 1–7. Later project days are intentionally outside this review.
 
 This tracker separates design/documentation, implementation, validation and retained evidence. A design item is not marked implemented merely because its target-state specification exists.
@@ -10,8 +10,8 @@ This tracker separates design/documentation, implementation, validation and reta
 
 | Day | Scope | Current status | Notes |
 |---|---|---|---|
-| Day 1 | Research foundation | Documentation and source verification complete | Research notes cover RBI, PCI DSS, DORA, scenario assumptions and learning resources. The TechWorld with Nana CI/CD video is recorded as watched; the remaining links are supporting references, not claimed as completed learning activities. Regulatory applicability must still be assessed against the relevant regulated-entity category before making compliance claims. |
-| Day 2 | D1 — Pipeline architecture | Architecture documented; implementation partial | Eight-stage target-state flow and editable diagram are documented. Actual workflow DAG and implementation gaps are recorded separately. |
+| Day 1 | Research foundation | Complete | RBI, PCI DSS and DORA research recorded; NovaPay scenario reviewed; TechWorld with Nana CI/CD video watched; source verification and regulatory applicability caveats documented. |
+| Day 2 | D1 — Pipeline architecture | Complete | Eight-stage architecture v1, editable Draw.io source and matching high-resolution PNG completed. Eight stage specifications and all five required research topics documented. Target-state design is distinguished from implemented capabilities. |
 | Day 3 | D1 — Stage specifications and CI | Specifications documented; CI implementation partial | GitHub Actions builds/tests, Docker smoke/security baseline, SonarQube analysis for main, the Spring Boot fix branch and the active database-migration feature branch, plus the independent OPA policy job, exist. DAST and automated deployment are not implemented. |
 | Day 4 | D2 — Deployment strategies | Design documented; local Blue-Green demonstration partial | Blue-Green/Canary, Istio, Redis and statistical validation are specified. Local Minikube Blue/Green and manual selector rollback are demonstrated; production traffic management is not. |
 | Day 5 | D3 — Compliance gates | Policy implementation partial | OPA/Rego evaluation, tests, manifest checks and JSON audit evidence are implemented in CI. Cosign, cluster admission enforcement and authenticated independent approval are not implemented. |

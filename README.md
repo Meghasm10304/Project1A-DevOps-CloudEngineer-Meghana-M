@@ -10,8 +10,8 @@ This repository is being developed progressively against the 15-day assessment. 
 
 | Day | Workstream | Status | Current evidence / remaining work |
 |---|---|---|---|
-| Day 1 | Research and foundation | Documentation complete; final source review pending | Research notes cover RBI, PCI DSS, DORA and learning resources. Confirm regulatory applicability for the intended regulated-entity category. |
-| Day 2 | Pipeline architecture | Design documented; final diagram review pending | Eight-stage architecture and editable Draw.io source exist. Verify exported PNG parity and diagram completeness. |
+| Day 1 | Research and foundation | Documentation and source verification complete | RBI, PCI DSS and DORA research recorded; scenario reviewed; CI/CD video watched; source and applicability caveats documented. |
+| Day 2 | Pipeline architecture | Architecture and research deliverables complete | Eight-stage architecture v1, matching editable Draw.io and high-resolution PNG, eight stage specifications and five research topics documented. Implementation gaps remain explicitly identified. |
 | Day 3 | Pipeline stages and CI/CD | Partially implemented | Maven build/tests, Docker smoke test, Syft SBOM, Trivy baseline scan, SonarQube and OPA CI job run. Pact, DAST and automated deployment are not implemented. |
 | Day 4 | Deployment strategies | Partially implemented | Local Minikube Blue-Green deployment, shared PostgreSQL state, manual service switch and rollback demonstrated. Istio, Canary, Redis and automated rollback remain outstanding. |
 | Day 5 | Compliance gates | Partially implemented | OPA/Rego checks, Python tests, selected manifest evaluation and JSON audit evidence run in CI. Cosign, admission enforcement and authenticated independent approvals are not implemented. |
