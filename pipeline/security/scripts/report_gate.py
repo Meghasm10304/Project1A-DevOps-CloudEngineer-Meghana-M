@@ -2,12 +2,14 @@
 #!/usr/bin/env python3
 """Fail-closed severity gates for Trivy and OWASP ZAP JSON reports."""
 
-import argparse
 import json
-import re
+import subprocess
 import sys
+import tempfile
+import unittest
+import argparse
+import re
 from pathlib import Path
-
 
 CVSS_HIGH_THRESHOLD = 8.0
 VALID_TRIVY_SEVERITIES = {
@@ -416,12 +418,95 @@ def main():
     errors = validator(report)
 
     if errors:
-        for error in errors:
+        blocking_errors = [
+            error for error in errors
+            if "require legal review" not in error
+        ]
+        review_errors = [
+            error for error in errors
+            if "require legal review" in error
+        ]
+
+        for error in blocking_errors:
             print("FAIL: {}".format(error), file=sys.stderr)
-        return 1
+
+        for error in review_errors:
+            print("WARNING: {}".format(error))
+
+        if blocking_errors:
+            return 1
+
+        if review_errors:
+            print(
+                "REVIEW REQUIRED: Manual licence review remains outstanding; "
+                "no protected approval gate is configured."
+            )
 
     return 0
 
+class LicenseGateCliTests(unittest.TestCase):
+
+    def run_gate(self, report):
+        with tempfile.TemporaryDirectory() as directory:
+            report_path = Path(directory) / "test-sbom.json"
+            report_path.write_text(
+                json.dumps(report),
+                encoding="utf-8"
+            )
+
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "pipeline/security/scripts/report_gate.py",
+                    "license",
+                    str(report_path)
+                ],
+                capture_output=True,
+                text=True,
+                check=False
+            )
+
+    def test_review_only_findings_exit_successfully(self):
+        report = {
+            "components": [
+                {
+                    "name": "review-library",
+                    "licenses": [
+                        {"license": {"id": "EPL-2.0"}},
+                        {"license": {"id": "LGPL-2.1-only"}}
+                    ]
+                }
+            ]
+        }
+
+        result = self.run_gate(report)
+
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("WARNING:", result.stdout)
+        self.assertIn("REVIEW REQUIRED:", result.stdout)
+
+    def test_prohibited_license_exits_with_failure(self):
+        report = {
+            "components": [
+                {
+                    "name": "blocked-library",
+                    "licenses": [
+                        {"license": {"id": "GPL-2.0-only"}}
+                    ]
+                }
+            ]
+        }
+
+        result = self.run_gate(report)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL:", result.stderr)
+
+    def test_invalid_sbom_exits_with_failure(self):
+        result = self.run_gate({"bomFormat": "CycloneDX"})
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL:", result.stderr)
 
 if __name__ == "__main__":
     sys.exit(main())

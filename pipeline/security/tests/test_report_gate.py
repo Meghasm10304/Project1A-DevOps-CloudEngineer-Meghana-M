@@ -1,5 +1,9 @@
 import unittest
-
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 
 from pipeline.security.scripts.report_gate import (
     validate_trivy_report,
@@ -235,7 +239,58 @@ class LicenseReportGateTests(unittest.TestCase):
         self.assertIn("4 component(s) require legal review", errors[0])
         self.assertFalse(any("prohibited licences" in e for e in errors))
 
+class LicenseGateCliTests(unittest.TestCase):
 
+    def run_gate(self, report):
+        with tempfile.TemporaryDirectory() as directory:
+            report_path = Path(directory) / "test-sbom.json"
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "pipeline/security/scripts/report_gate.py",
+                    "license",
+                    str(report_path)
+                ],
+                capture_output=True,
+                text=True,
+                check=False
+            )
+
+    def test_review_only_findings_exit_successfully(self):
+        report = {
+            "components": [{
+                "name": "review-library",
+                "licenses": [
+                    {"license": {"id": "EPL-2.0"}},
+                    {"license": {"id": "LGPL-2.1-only"}}
+                ]
+            }]
+        }
+        result = self.run_gate(report)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(
+            "REVIEW REQUIRED: Manual licence review remains outstanding; "
+            "no protected approval gate is configured.",
+            result.stdout,
+        )
+
+    def test_prohibited_license_exits_with_failure(self):
+        report = {
+            "components": [{
+                "name": "blocked-library",
+                "licenses": [{"license": {"id": "GPL-2.0-only"}}]
+            }]
+        }
+        result = self.run_gate(report)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL:", result.stderr)
+
+    def test_invalid_sbom_exits_with_failure(self):
+        result = self.run_gate({"bomFormat": "CycloneDX"})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL:", result.stderr)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
