@@ -48,15 +48,22 @@ The gate blocks the job if the report is missing, invalid JSON, structurally mal
 
 The implemented policy blocks all HIGH and CRITICAL findings. It does not apply a separate CVSS score threshold.
 
-## Design Targets Not Yet Implemented
+## Related Licence-Policy Controls
 
-The following remain target-state controls and must not be represented as implemented:
+Dependency licence classification is implemented separately in the Build and Test CI job. It is not part of the Trivy container vulnerability scan.
 
-- Dependency and container licence-policy enforcement.
-- Blocking GPL, AGPL, SSPL or unknown licences.
-- Mandatory approval and expiry tracking for licence exceptions.
-- An integrated vulnerability exception and suppression approval workflow.
-- Independent approval of security exceptions.
+Implemented separately:
+- CycloneDX dependency SBOM generation.
+- Automated licence metadata classification.
+- Blocking of configured prohibited licence identifiers, including GPL-only, AGPL and SSPL.
+- Separate reporting of review-required licence metadata.
+
+Not implemented:
+- Protected legal approval before image publishing.
+- Automated approval and expiry tracking for licence exceptions.
+- Independent authenticated approval of licence-review findings.
+
+Four dependencies currently require manual licence assessment. These findings are not confirmed licence violations. Refer to [the licence policy decision record](../../03-compliance-gates/licence-policy-decision.md).
 
 ## Failure Handling
 
@@ -74,7 +81,7 @@ The following remain target-state controls and must not be represented as implem
 - Do not retry confirmed vulnerability findings as a substitute for remediation.
 - Do not skip dependency or container scanning for release images.
 - Do not treat an empty or missing report as a successful scan.
-- Licence exceptions are not currently automated because licence enforcement is not implemented.
+- Licence exceptions are not currently automated because protected approval and exception-expiry workflows are not implemented.
 
 ## Output
 
@@ -85,7 +92,7 @@ The following remain target-state controls and must not be represented as implem
 
 ## Implementation Status
 
-**Status: Vulnerability scanning, SBOM generation and severity-based report enforcement are implemented in the CI workflow. Licence enforcement remains unimplemented.**
+**Status: Vulnerability scanning, SBOM generation and severity-based report enforcement are implemented in the CI workflow. Dependency licence classification and prohibited-licence blocking are implemented separately in the Build and Test CI job. Protected licence-review approval remains deferred.**
 
 ### Verified configuration
 
@@ -129,7 +136,7 @@ This is CI enforcement and a prerequisite for GHCR publishing on the main branch
 
 The following are not implemented:
 
-- Licence-policy enforcement.
+- Protected legal approval and automated licence-exception approval/expiry workflows; dependency licence classification and prohibited-licence blocking are implemented separately in the Build and Test CI job.
 - Automated vulnerability exception approval.
 - Production cluster admission enforcement.
 - Image signing and signature verification.
