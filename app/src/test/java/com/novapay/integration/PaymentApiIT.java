@@ -12,12 +12,18 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.DockerImageName;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
+import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -28,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,6 +69,18 @@ class PaymentApiIT {
     static PostgreSQLContainer postgres =
         new PostgreSQLContainer("postgres:16-alpine");
 
+    @Container
+    static GenericContainer<?> redis = new GenericContainer<>(
+            DockerImageName.parse("redis:7-alpine"))
+            .withExposedPorts(6379)
+            .waitingFor(Wait.forListeningPort());
+
+    @DynamicPropertySource
+    static void redisProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.data.redis.host", redis::getHost);
+        registry.add("spring.data.redis.port", redis::getFirstMappedPort);
+    }
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -94,8 +113,39 @@ class PaymentApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"))
                 .andExpect(jsonPath("$.components.db.status").value("UP"))
+                .andExpect(jsonPath("$.components.redis.status").value("UP"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
+    }
+
+    @Test
+    void redisBackedSession_createRetrieveAndInvalidate() throws Exception {
+        // Create a session and capture the session cookie issued by Spring Session.
+        MvcResult createResult = mockMvc.perform(post("/api/v1/demo-session"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionId").isNotEmpty())
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andReturn();
+
+        Cookie sessionCookie = createResult.getResponse().getCookie("SESSION");
+        assertThat(sessionCookie).isNotNull();
+
+        String sessionId = JsonPath.read(
+                createResult.getResponse().getContentAsString(), "$.sessionId");
+
+        // Reuse the cookie: the session must be retrieved from Redis.
+        mockMvc.perform(get("/api/v1/demo-session").cookie(sessionCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionId").value(sessionId))
+                .andExpect(jsonPath("$.message").value("Demo session retrieved"));
+
+        // Invalidate the Redis-backed session.
+        mockMvc.perform(delete("/api/v1/demo-session").cookie(sessionCookie))
+                .andExpect(status().isNoContent());
+
+        // The invalidated session must no longer be available.
+        mockMvc.perform(get("/api/v1/demo-session").cookie(sessionCookie))
+                .andExpect(status().isNotFound());
     }
 
     @Test

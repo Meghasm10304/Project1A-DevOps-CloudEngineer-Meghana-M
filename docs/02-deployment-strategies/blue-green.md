@@ -5,7 +5,7 @@
 
 This document defines the proposed Blue-Green deployment procedure for NovaPay. It complements the main deployment strategy by describing the release sequence, validation checks, traffic switching and rollback actions.
 
-**Design status:** Blue-Green application deployment and shared PostgreSQL are implemented and tested locally on Minikube. Istio, Redis and production traffic management remain proposed target components.
+**Implementation status:** Blue-Green application deployment, shared PostgreSQL and manual Service-selector switching are implemented and tested locally on Minikube. Redis-backed HTTP sessions are implemented and integration-tested in the application and local Docker Compose stack. A Redis service for the Minikube Blue-Green environment, Istio routing and production traffic management remain unimplemented.
 
 ## 2. Environment Architecture
 
@@ -15,7 +15,7 @@ This document defines the proposed Blue-Green deployment procedure for NovaPay. 
 | Green | Inactive environment receiving the candidate release |
 | Istio Gateway | Entry point for application traffic |
 | Istio VirtualService | Controls traffic routing |
-| Redis | Shared customer session storage |
+| Redis | Shared HTTP session storage; application and Compose integration implemented, Kubernetes deployment not yet implemented |
 | PostgreSQL | Durable application and transaction data |
 
 Only one colour normally receives production traffic. Both environments must use compatible database schemas and session formats.
@@ -55,7 +55,7 @@ Confirm the effective route after the routing change rather than assuming that a
 - Use idempotency keys and durable transaction state.
 - Never assume a timed-out payment failed without checking its recorded state.
 - Do not reverse committed transactions during an application rollback.
-- Redis provides session continuity; PostgreSQL or the designated durable transaction store remains the source of truth for financial records.
+- Redis is configured as the Spring Session store in the application and local Compose stack. Kubernetes cross-colour session continuity is not yet demonstrated. PostgreSQL remains the durable source of truth for financial records.
 
 If an operation cannot finish safely, keep the old workload available or use a verified recovery path. Do not force termination merely to meet a deployment timer.
 
@@ -117,7 +117,7 @@ The following components were deployed and verified in the local `novapay-demo` 
 - The existing synthetic payment was successfully retrieved through the main Service after Green promotion, confirming shared database continuity.
 - The two image artifacts currently contain the same application source code. This demonstrates release-artifact separation, not a functional application-code upgrade.
 - Traffic switching and rollback were performed manually by changing the Kubernetes Service selector.
-- No Istio VirtualService, Redis session store, automated rollback policy or canary traffic progression was deployed.
+- No Istio VirtualService, Kubernetes Redis deployment, automated rollback policy or canary traffic progression was deployed. Redis-backed application sessions are implemented and tested separately through Docker Compose and Testcontainers.
 - Sustained-load testing during traffic switching has not yet been performed. Therefore, production-grade zero-downtime behaviour is not claimed.
 - The local test validates application and database continuity using synthetic payment data. It does not establish production or regulatory compliance.
 
@@ -148,3 +148,27 @@ Limitations:
 - Traffic switching and rollback were performed manually.
 - Weighted Canary traffic, Istio routing, automated rollback and sustained-load testing are not implemented.
 - Production-grade zero-downtime behaviour is not claimed.
+
+
+## 11. Redis Session Implementation Evidence — 8 December 2026
+
+The application now uses Spring Session with Redis as its HTTP session store.
+
+Implemented application behaviour:
+
+- `POST /api/v1/demo-session` creates a synthetic HTTP session and stores a generated identifier and creation timestamp.
+- `GET /api/v1/demo-session` retrieves the existing session using the session cookie; it returns HTTP 404 when no valid demo session exists.
+- `DELETE /api/v1/demo-session` invalidates the session and returns HTTP 204.
+- The session cookie is configured as HTTP-only, with SameSite set to `lax`; the Secure flag is environment-configurable.
+- The configured session timeout defaults to 30 minutes.
+- Docker Compose includes Redis 7 with append-only persistence, a named volume, a health check and health-gated application startup.
+- Integration tests use a Redis 7 Testcontainer and verify session creation, retrieval and invalidation. The health integration test also verifies Redis availability.
+- `mvn clean verify` passed with 52 unit tests and 17 integration tests; JaCoCo coverage checks passed.
+
+**Boundaries and limitations:**
+
+- The demo session contains no authentication credentials, customer identity or sensitive payment data.
+- The Compose configuration uses one Redis instance. It does not provide Redis clustering, replication, failover or high availability.
+- Kubernetes Blue and Green deployments have not yet been configured to use a shared Redis service.
+- Cross-colour session continuity, Redis failure recovery and production-scale session behaviour have not been validated.
+- PostgreSQL remains the durable source of truth for payment records. Redis is used for HTTP session state only.

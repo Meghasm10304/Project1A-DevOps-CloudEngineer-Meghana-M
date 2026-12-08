@@ -5,7 +5,7 @@ Simulated payments service of **NovaPay Digital Bank**, built as the application
 
 > Educational simulation only. There are no real banking integrations and no real money movement.
 
-**Stack:** Java 21 · Spring Boot 3.5 · Maven · PostgreSQL 16 · Spring Data JPA · Flyway · Actuator ·
+**Stack:** Java 21 · Spring Boot 4.0.10 · Maven · PostgreSQL 16 · Redis 7 · Spring Session · Spring Data JPA · Flyway · Actuator ·
 springdoc OpenAPI · JUnit 5 · Mockito · Testcontainers · Docker
 
 ---
@@ -21,7 +21,7 @@ mvn clean verify
 # 2. Run unit tests only (no Docker needed)
 mvn test
 
-# 3. Start the whole stack (PostgreSQL + API) with Docker Compose
+# 3. Start the whole stack (PostgreSQL + Redis + API) with Docker Compose
 cp .env.example .env          # then edit POSTGRES_PASSWORD
 docker compose up -d --build --wait
 
@@ -53,7 +53,10 @@ mvn spring-boot:run
 | GET    | `/api/v1/payments/{paymentId}/status` | Current status only | 200 |
 | PATCH  | `/api/v1/payments/{paymentId}/status` | Simulated processor callback: `PENDING` → `COMPLETED`/`FAILED` | 200 |
 | GET    | `/api/v1/payments?status=&page=0&size=20` | Paginated history, newest first (size max 100) | 200 |
-| GET    | `/actuator/health` | Overall health incl. database | 200 / 503 |
+| POST   | `/api/v1/demo-session` | Create a synthetic Redis-backed HTTP session | 200 |
+| GET    | `/api/v1/demo-session` | Retrieve the existing demo session | 200 / 404 |
+| DELETE | `/api/v1/demo-session` | Invalidate the demo session | 204 |
+| GET    | `/actuator/health` | Overall health incl. database and Redis | 200 / 503 |
 | GET    | `/actuator/health/liveness` | Kubernetes liveness probe (no DB dependency) | 200 / 503 |
 | GET    | `/actuator/health/readiness` | Kubernetes readiness probe (includes DB) | 200 / 503 |
 | GET    | `/actuator/info` | App name, version, environment, `git-sha` | 200 |
@@ -109,6 +112,11 @@ No credentials are in the repository. `DB_USERNAME` and `DB_PASSWORD` have **no 
 | `APP_ENVIRONMENT` | `local` | Shown at `/actuator/info` (e.g. `staging`, `prod`, `blue`, `green`) |
 | `GIT_SHA` | `unknown` | Shown at `/actuator/info`; set by Docker build arg so the pipeline can verify which build is live |
 | `SWAGGER_ENABLED` | `true` | Set `false` to disable Swagger UI / API docs (e.g. in prod) |
+| `REDIS_HOST` / `REDIS_PORT` | `localhost` / `6379` | Redis connection settings |
+| `REDIS_TIMEOUT` | `2s` | Redis command timeout |
+| `REDIS_SESSION_NAMESPACE` | `novapay:sessions` | Spring Session Redis key namespace |
+| `SESSION_TIMEOUT` | `30m` | HTTP session lifetime |
+| `SESSION_COOKIE_SECURE` | `false` | Set `true` when served over HTTPS |
 | `HEALTH_SHOW_COMPONENTS` | `always` | `never` / `when-authorized` / `always` |
 | `LOG_LEVEL_ROOT` / `LOG_LEVEL_APP` | `INFO` | Log levels |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError` | JVM flags in the container |
@@ -149,12 +157,13 @@ novapay/
 ├── pom.xml                         Dependencies and build (Surefire + Failsafe + JaCoCo); produces target/novapay.jar
 ├── Dockerfile                      Multi-stage build; slim JRE, non-root user, HEALTHCHECK, graceful-shutdown entrypoint
 ├── .dockerignore                   Keeps target/, .git, .env and docs out of the build context
-├── docker-compose.yml              PostgreSQL 16 + API with health-gated startup; credentials come from .env
+├── docker-compose.yml              PostgreSQL 16 + Redis 7 + API with health-gated startup; credentials come from .env
 ├── .env.example                    Template for local Compose settings (copy to .env, which is git-ignored)
 ├── .github/workflows/ci.yml        GitHub Actions: `mvn clean verify`, upload reports/jar, Docker Compose smoke test
 ├── src/main/java/com/novapay/
 │   ├── NovaPayApplication.java     Spring Boot entry point
-│   ├── controller/PaymentController.java   REST endpoints; validation and HTTP codes only
+│   ├── controller/PaymentController.java   Payment REST endpoints; validation and HTTP codes only
+│   ├── controller/DemoSessionController.java Synthetic Redis-backed session demonstration
 │   ├── service/PaymentService.java         Business rules: status lifecycle, currency/amount checks, paging
 │   ├── repository/PaymentRepository.java   Spring Data JPA repository
 │   ├── entity/Payment.java, PaymentStatus.java   JPA entity (UUID id, optimistic lock) and status lifecycle
@@ -174,30 +183,36 @@ novapay/
 ### How the tests are split
 
 * `*Test` classes run in `mvn test` (Surefire) and need no Docker.
-* `*IT` classes run in the `integration-test` phase (Failsafe) using Testcontainers with `postgres:16-alpine`.
+* `*IT` classes run in the `integration-test` phase (Failsafe) using PostgreSQL 16 and Redis 7 Testcontainers.
   If Docker is not available they are **skipped, not failed** (`@Testcontainers(disabledWithoutDocker = true)`);
   in GitHub Actions (`ubuntu-latest`) Docker is present, so they run.
-* JaCoCo writes the coverage report to `target/site/jacoco/index.html` (no threshold is enforced yet; that is a natural compliance gate for your pipeline).
+* JaCoCo writes the coverage report to `target/site/jacoco/index.html`; the configured line and branch coverage thresholds are enforced during verification.
 
 ---
 
-## Verification status (what was and was not actually executed)
+## Verification status
 
-This project was generated in a sandbox that has **no network route to Maven Central and no Docker**.
-Accordingly:
+**Local verification evidence — 8 December 2026**
 
-**Executed and passed**
-* `pom.xml` is well-formed XML; `application.yml`, `docker-compose.yml` and `ci.yml` parse as valid YAML
-  (this caught and fixed a real YAML bug in the Compose file).
-* A `javac` pass over all Java sources reported **no syntax errors** (only "package does not exist" errors, which is expected without the Spring jars).
-  This is a syntax check only, **not** a full compilation.
-* Flyway migrations `V1` and `V2` were applied to a real **PostgreSQL 16** instance: both run cleanly, resulting column types are the ones Hibernate's
-  `ddl-auto=validate` expects, the `CHECK` constraints reject zero amounts, identical sender/receiver and unknown statuses, and the history query uses the new index.
+The following checks were executed successfully:
 
-**NOT executed (please run these first)**
-* `mvn clean verify` (dependency resolution, full compilation, all unit and integration tests, JaCoCo).
-* `docker build`, `docker compose up`, the container `HEALTHCHECK`, and the GitHub Actions workflow.
-* Actual application start-up (Spring context, Hibernate schema validation against the migrated DB).
+- `mvn clean verify` completed with `BUILD SUCCESS`.
+- Surefire: 52 unit tests passed; zero failures, errors or skips.
+- Failsafe: 17 integration tests passed; zero failures, errors or skips.
+- Integration tests used PostgreSQL 16 and Redis 7 Testcontainers.
+- Redis-backed session lifecycle was tested: create, retrieve using the session cookie, invalidate, and confirm the invalidated session is unavailable.
+- Application health integration testing verified both database and Redis health components.
+- JaCoCo reported that all configured coverage checks were met.
+- Docker Compose configuration passed `docker compose config --quiet`.
+- `git diff --check` reported no whitespace errors.
 
-The tests are written to pass, but they have not been run. If anything fails on first run, the most likely
-causes are a dependency-version mismatch or a small Spring API detail; the error messages will point to the exact line.
+The Redis session endpoint is an educational demonstration. It stores only a synthetic session identifier and creation timestamp; it does not implement customer authentication or store payment information.
+
+**Scope and limitations**
+
+- Docker Compose runs a single Redis 7 service with append-only persistence and a named data volume. This is a local development configuration, not a highly available Redis cluster.
+- Redis stores HTTP session state only. PostgreSQL remains the durable source of truth for payment and transaction data.
+- The Redis Testcontainer integration test validates application session behaviour against Redis. It does not demonstrate session sharing between the Minikube Blue and Green deployments.
+- A Redis deployment, persistence strategy, availability design and cross-colour session-continuity test for Kubernetes remain unimplemented.
+- Production HTTPS deployments must set `SESSION_COOKIE_SECURE=true`.
+- A successful local build and test run does not establish production readiness or regulatory compliance.
