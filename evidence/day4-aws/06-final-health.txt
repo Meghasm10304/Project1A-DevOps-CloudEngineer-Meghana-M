@@ -1,0 +1,9 @@
+NAME                                 READY   STATUS    RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+pod/novapay-blue-579648bfd7-gdg4q    2/2     Running   0          18m   10.42.0.18   ip-172-31-47-127   <none>           <none>
+pod/novapay-green-7594f74bdf-h6ljv   2/2     Running   0          18m   10.42.0.19   ip-172-31-47-127   <none>           <none>
+pod/novapay-postgres-0               1/1     Running   0          36m   10.42.0.13   ip-172-31-47-127   <none>           <none>
+pod/novapay-redis-0                  1/1     Running   0          36m   10.42.0.14   ip-172-31-47-127   <none>           <none>
+
+NAME                                                     STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   VOLUMEMODE
+persistentvolumeclaim/postgres-data-novapay-postgres-0   Bound    pvc-7af79a77-4094-454d-a1c9-2eb0cb49138d   2Gi        RWO            local-path     <unset>                 36m   Filesystem
+persistentvolumeclaim/redis-data-novapay-redis-0         Bound    pvc-af6558a9-f01f-4df4-8c2d-78376970d6b4   1Gi        RWO            local-path     <unset>                 36m   Filesystem

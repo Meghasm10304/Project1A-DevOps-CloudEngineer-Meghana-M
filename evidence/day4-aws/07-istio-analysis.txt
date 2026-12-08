@@ -1,0 +1,3 @@
+Info [IST0118] (Service novapay-demo/novapay-postgres) Port name postgres (port: 5432, targetPort: 5432) doesn't follow the naming convention of Istio port.
+Info [IST0135] (Pod novapay-demo/novapay-postgres-0) Annotation "sidecar.istio.io/inject" has been deprecated in favor of the "sidecar.istio.io/inject" label and may not work in future Istio versions.
+Info [IST0135] (Pod novapay-demo/novapay-redis-0) Annotation "sidecar.istio.io/inject" has been deprecated in favor of the "sidecar.istio.io/inject" label and may not work in future Istio versions.

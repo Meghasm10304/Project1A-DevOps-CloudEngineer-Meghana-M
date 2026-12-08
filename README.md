@@ -13,7 +13,7 @@ This repository is being developed progressively against the 15-day assessment. 
 | Day 1 | Research and foundation | Documentation and source verification complete | RBI, PCI DSS and DORA research recorded; scenario reviewed; CI/CD video watched; source and applicability caveats documented. |
 | Day 2 | Pipeline architecture | Architecture and research deliverables complete | Eight-stage architecture v1, matching editable Draw.io and high-resolution PNG, eight stage specifications and five research topics documented. Implementation gaps remain explicitly identified. |
 | Day 3 | Pipeline stages and CI/CD | CI/CD implementation merged; main-branch CI passed | Maven build/tests, Docker smoke test, Syft SBOM, Trivy HIGH/CRITICAL enforcement, OWASP ZAP High-risk enforcement, SonarQube, OPA policy evaluation, Pact contract tests and dependency licence classification are implemented. Authenticated DAST, protected licence-review approval and automated deployment remain outstanding. |
-| Day 4 | Deployment strategies | Partially implemented | Local Minikube Blue-Green deployment, shared PostgreSQL state, manual service switch and rollback demonstrated. Istio, Canary, Redis and automated rollback remain outstanding. |
+| Day 4 | Deployment strategies | AWS K3s and Istio canary deployment demonstrated | Local Minikube Blue-Green and AWS K3s Blue/Green deployments, PostgreSQL, Redis-backed sessions, private GHCR pulls, Istio 90/10 traffic routing and canary validation demonstrated. Manual rollback validation is documented. Both colours currently use the same image digest; automated rollback and production-scale resilience remain outstanding. |
 | Day 5 | Compliance gates | Partially implemented | OPA/Rego checks, Python tests, selected manifest evaluation and JSON audit evidence run in CI. Cosign, admission enforcement and authenticated independent approvals are not implemented. |
 | Day 6 | Database migration | Partially implemented | PostgreSQL expand-contract strategy, V1–V3 migration work, compatibility matrix and runbook exist. 100M+ row performance and end-to-end production rollback are not validated. |
 | Days 7–15 | Remaining assessment work | Not started / outside current scope | Environment promotion, rollback specification, runbooks, observability, TRC presentation, incident simulation, integration review and final submission remain for later days. |
@@ -49,6 +49,7 @@ This repository is being developed progressively against the 15-day assessment. 
 - [Deliverable Tracker](docs/deliverable-tracker.md)
 - [Research Notes](docs/research-notes.md)
 - [AI Attribution](docs/AI-ATTRIBUTION.md)
+- [AWS K3s and Istio Canary Deployment](docs/06-aws-deployment/aws-k3s-istio-canary.md)
 
 ## Completion rule
 

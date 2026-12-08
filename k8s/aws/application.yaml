@@ -1,0 +1,203 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: novapay
+  namespace: novapay-demo
+spec:
+  selector:
+    app: novapay
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novapay-blue
+  namespace: novapay-demo
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: novapay
+      version: blue
+  template:
+    metadata:
+      labels:
+        app: novapay
+        version: blue
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: payments-api
+          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://novapay-postgres:5432/novapay
+            - name: DB_USERNAME
+              value: novapay
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-db-secret
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: novapay-redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_SESSION_NAMESPACE
+              value: novapay:sessions
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-redis-secret
+                  key: REDIS_PASSWORD
+            - name: APP_ENVIRONMENT
+              value: aws-blue
+            - name: GIT_SHA
+              value: aws-canary-baseline
+            - name: SESSION_COOKIE_SECURE
+              value: "false"
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novapay-green
+  namespace: novapay-demo
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: novapay
+      version: green
+  template:
+    metadata:
+      labels:
+        app: novapay
+        version: green
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: payments-api
+          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://novapay-postgres:5432/novapay
+            - name: DB_USERNAME
+              value: novapay
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-db-secret
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: novapay-redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: REDIS_SESSION_NAMESPACE
+              value: novapay:sessions
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-redis-secret
+                  key: REDIS_PASSWORD
+            - name: APP_ENVIRONMENT
+              value: aws-green
+            - name: GIT_SHA
+              value: aws-canary-baseline
+            - name: SESSION_COOKIE_SECURE
+              value: "false"
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL

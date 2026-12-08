@@ -1,0 +1,8 @@
+NAME                       TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+service/novapay            ClusterIP   10.43.31.142   <none>        8080/TCP   30m
+service/novapay-postgres   ClusterIP   None           <none>        5432/TCP   34m
+service/novapay-redis      ClusterIP   10.43.50.214   <none>        6379/TCP   34m
+
+NAME                                                     STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/postgres-data-novapay-postgres-0   Bound    pvc-7af79a77-4094-454d-a1c9-2eb0cb49138d   2Gi        RWO            local-path     <unset>                 34m
+persistentvolumeclaim/redis-data-novapay-redis-0         Bound    pvc-af6558a9-f01f-4df4-8c2d-78376970d6b4   1Gi        RWO            local-path     <unset>                 34m

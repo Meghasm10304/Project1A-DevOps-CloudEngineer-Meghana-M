@@ -1,0 +1,59 @@
+
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: novapay-gateway
+  namespace: novapay-demo
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: novapay-destination
+  namespace: novapay-demo
+spec:
+  host: novapay.novapay-demo.svc.cluster.local
+  trafficPolicy:
+    loadBalancer:
+      simple: ROUND_ROBIN
+  subsets:
+    - name: blue
+      labels:
+        version: blue
+    - name: green
+      labels:
+        version: green
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: novapay-routing
+  namespace: novapay-demo
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - novapay-gateway
+  http:
+    - route:
+        - destination:
+            host: novapay.novapay-demo.svc.cluster.local
+            subset: blue
+            port:
+              number: 8080
+          weight: 90
+        - destination:
+            host: novapay.novapay-demo.svc.cluster.local
+            subset: green
+            port:
+              number: 8080
+          weight: 10

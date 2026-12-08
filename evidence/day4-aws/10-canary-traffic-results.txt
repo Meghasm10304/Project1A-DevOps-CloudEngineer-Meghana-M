@@ -1,0 +1,9 @@
+========== CANARY TRAFFIC TEST ==========
+Total requests: 100
+Blue responses (aws-blue): 88
+Green responses (aws-green): 12
+Unknown responses: 0
+Failed responses: 0
+Configured traffic weights: Blue 90%, Green 10%
+Result: Both subsets received traffic; all 100 requests succeeded.
+Note: Observed distribution is probabilistic and need not exactly match configured weights.

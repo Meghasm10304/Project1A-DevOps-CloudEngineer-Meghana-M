@@ -1,0 +1,9 @@
+NAME                            READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS     IMAGES                                                                                                                                  SELECTOR
+deployment.apps/novapay-blue    1/1     1            1           30m   payments-api   ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4   app=novapay,version=blue
+deployment.apps/novapay-green   1/1     1            1           30m   payments-api   ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4   app=novapay,version=green
+
+NAME                                 READY   STATUS    RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+pod/novapay-blue-579648bfd7-gdg4q    2/2     Running   0          16m   10.42.0.18   ip-172-31-47-127   <none>           <none>
+pod/novapay-green-7594f74bdf-h6ljv   2/2     Running   0          16m   10.42.0.19   ip-172-31-47-127   <none>           <none>
+pod/novapay-postgres-0               1/1     Running   0          33m   10.42.0.13   ip-172-31-47-127   <none>           <none>
+pod/novapay-redis-0                  1/1     Running   0          33m   10.42.0.14   ip-172-31-47-127   <none>           <none>

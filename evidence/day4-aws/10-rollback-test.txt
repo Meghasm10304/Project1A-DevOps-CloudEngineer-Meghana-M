@@ -1,0 +1,3 @@
+========== BLUE-ONLY ROLLBACK TEST ==========
+{'aws-blue': 20}
+Blue-only verified: True
