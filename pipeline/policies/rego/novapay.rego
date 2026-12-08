@@ -103,21 +103,21 @@ deny contains msg if {
 
 deny contains msg if {
     is_deployment
-    c := all_containers[_]
+    c := object.get(input.spec.template.spec, "containers", [])[_]
     not c.startupProbe
     msg := sprintf("Container '%s' must define a startup probe", [c.name])
 }
 
 deny contains msg if {
     is_deployment
-    c := all_containers[_]
+    c := object.get(input.spec.template.spec, "containers", [])[_]
     not c.readinessProbe
     msg := sprintf("Container '%s' must define a readiness probe", [c.name])
 }
 
 deny contains msg if {
     is_deployment
-    c := all_containers[_]
+    c := object.get(input.spec.template.spec, "containers", [])[_]
     not c.livenessProbe
     msg := sprintf("Container '%s' must define a liveness probe", [c.name])
 }

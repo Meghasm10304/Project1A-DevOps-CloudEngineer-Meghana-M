@@ -50,6 +50,19 @@ spec:
                 echo "Waiting for PostgreSQL..."
                 sleep 3
               done
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
       containers:
         - name: novapay
           image: novapay/payments-api:local

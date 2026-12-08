@@ -13,6 +13,19 @@ test_safe_deployment_passes if {
                     "securityContext": {
                         "seccompProfile": {"type": "RuntimeDefault"}
                     },
+                    "initContainers": [{
+                        "name": "wait-for-postgres",
+                        "image": "postgres:16-alpine",
+                        "securityContext": {
+                            "runAsNonRoot": true,
+                            "allowPrivilegeEscalation": false,
+                            "capabilities": {"drop": ["ALL"]}
+                        },
+                        "resources": {
+                            "requests": {"cpu": "250m", "memory": "256Mi"},
+                            "limits": {"cpu": "1", "memory": "768Mi"}
+                        }
+                    }],
                     "containers": [{
                         "name": "payments-api",
                         "image": "novapay/payments-api:local",
