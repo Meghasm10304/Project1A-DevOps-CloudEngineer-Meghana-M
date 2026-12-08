@@ -12,7 +12,7 @@ This repository is being developed progressively against the 15-day assessment. 
 |---|---|---|---|
 | Day 1 | Research and foundation | Documentation and source verification complete | RBI, PCI DSS and DORA research recorded; scenario reviewed; CI/CD video watched; source and applicability caveats documented. |
 | Day 2 | Pipeline architecture | Architecture and research deliverables complete | Eight-stage architecture v1, matching editable Draw.io and high-resolution PNG, eight stage specifications and five research topics documented. Implementation gaps remain explicitly identified. |
-| Day 3 | Pipeline stages and CI/CD | Partially implemented | Maven build/tests, Docker smoke test, Syft SBOM, Trivy baseline scan, SonarQube and OPA CI job run. Pact, DAST and automated deployment are not implemented. |
+| Day 3 | Pipeline stages and CI/CD | Partially implemented | Maven build/tests, Docker smoke test, Syft SPDX SBOM, Trivy scanning with HIGH/CRITICAL report enforcement, OWASP ZAP API baseline scanning with High-risk report enforcement, SonarQube and OPA CI policy evaluation are implemented. Authenticated DAST, licence enforcement and automated deployment remain outstanding. |
 | Day 4 | Deployment strategies | Partially implemented | Local Minikube Blue-Green deployment, shared PostgreSQL state, manual service switch and rollback demonstrated. Istio, Canary, Redis and automated rollback remain outstanding. |
 | Day 5 | Compliance gates | Partially implemented | OPA/Rego checks, Python tests, selected manifest evaluation and JSON audit evidence run in CI. Cosign, admission enforcement and authenticated independent approvals are not implemented. |
 | Day 6 | Database migration | Partially implemented | PostgreSQL expand-contract strategy, V1–V3 migration work, compatibility matrix and runbook exist. 100M+ row performance and end-to-end production rollback are not validated. |
@@ -23,7 +23,11 @@ This repository is being developed progressively against the 15-day assessment. 
 - GitHub Actions Run #22 completed successfully: 60 tests passed (45 unit tests and 15 PostgreSQL integration tests).
 - GitHub Actions workflow includes Build and Test, Docker Build/Smoke/Security, OPA Policy Gate and SonarQube Analysis jobs.
 - Latest workflow run [#22](https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/actions/runs/47675695792) completed successfully for all four jobs: Build and Test, Docker Build/Smoke/Security, OPA Policy Gate and SonarQube Analysis.
-- Trivy is currently configured as a non-blocking baseline scan (`exit-code: 0`); a successful job is not evidence of zero vulnerabilities.
+- Trivy scans operating-system packages and application libraries. A separate Python report gate blocks HIGH and CRITICAL findings; LOW, MEDIUM and UNKNOWN findings are report-only. The Trivy action itself remains configured with `exit-code: '0'` so the report can be uploaded before policy evaluation.
+- OWASP ZAP performs an unauthenticated OpenAPI-driven API baseline scan. A separate Python report gate blocks High-risk findings (`riskcode=3`); Informational, Low and Medium findings are report-only.
+- Missing, malformed, empty or invalid Trivy/ZAP reports cause their respective report gates to fail. ZAP scanner or report-generation failure is also explicitly enforced.
+- The SBOM and Trivy/ZAP reports are uploaded as the `novapay-container-security-reports` artifact with 30-day retention. Evidence upload occurs before the report-gate steps.
+- The Docker security job is a dependency of GHCR image publishing. A failed security gate therefore prevents the dependent image-publishing job from proceeding. This does not represent an automated deployment gate.
 - Local Minikube Blue-Green behavior has been demonstrated, but production traffic management and sustained-load zero-downtime behavior have not been proven.
 - Database migration integration tests exist, but large-table backfill performance and production rollback have not been demonstrated.
 

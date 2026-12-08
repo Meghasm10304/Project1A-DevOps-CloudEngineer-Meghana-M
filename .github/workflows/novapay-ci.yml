@@ -7,10 +7,12 @@ on:
       - main
       - fix/spring-boot-4-security-upgrade
       - feature/zero-downtime-db-migration
+      - feat/day3-security-enforcement
     paths:
       - 'app/**'
       - 'k8s/novapay/**'
       - 'pipeline/policies/**'
+      - 'pipeline/security/**'
       - '.github/workflows/**'
   pull_request:
     branches: [main]
@@ -49,6 +51,13 @@ jobs:
       - name: Build and run tests
         run: mvn -B -ntp clean verify
 
+      - name: Generate dependency SBOM with CycloneDX
+        run: |
+          mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
+            -DoutputFormat=json \
+            -DoutputName=novapay-dependencies \
+            -DincludeTestScope=false
+
       - name: Upload test reports and SonarQube inputs
         if: always()
         uses: actions/upload-artifact@v7
@@ -68,6 +77,21 @@ jobs:
           name: novapay-jar
           path: app/target/novapay.jar
 
+      - name: Upload dependency SBOM
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: novapay-dependency-sbom
+          path: app/target/novapay-dependencies.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Enforce dependency licence policy
+        working-directory: ${{ github.workspace }}
+        run: |
+          python pipeline/security/scripts/report_gate.py \
+            license app/target/novapay-dependencies.json
+
   # Docker build, application smoke test and container security
   docker-smoke:
     name: Docker Build, Smoke Test and Security
@@ -79,6 +103,7 @@ jobs:
         working-directory: app
 
     steps:
+
       - name: Checkout source code
         uses: actions/checkout@v7
 
@@ -109,7 +134,6 @@ jobs:
           curl -fsS -X POST http://localhost:8080/api/v1/payments \
             -H 'Content-Type: application/json' \
             -d '{"senderAccount":"ACC100001","receiverAccount":"ACC200002","amount":10.50,"currency":"USD"}'
-
 
       # Stage 6: OWASP ZAP API DAST baseline against the disposable CI stack.
       - name: OWASP ZAP API scan (baseline)
@@ -178,6 +202,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # Reports are uploaded before these gates run, preserving evidence on failure.
+      - name: Enforce Trivy vulnerability threshold
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          python pipeline/security/scripts/report_gate.py \
+            trivy app/trivy-results.json
+
+      - name: Enforce OWASP ZAP High-risk threshold
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: |
+          python pipeline/security/scripts/report_gate.py \
+            zap app/zap-reports/novapay-zap-report.json
+
       - name: Enforce ZAP scan and report generation
         if: always() && steps.zap-api.outcome == 'failure'
         run: |
@@ -216,6 +255,12 @@ jobs:
         run: |
           python -m unittest discover \
             -s pipeline/policies/tests \
+            -p "test_*.py" -v
+
+      - name: Run security report gate unit tests
+        run: |
+          python -m unittest discover \
+            -s pipeline/security/tests \
             -p "test_*.py" -v
 
       - name: Prepare Kubernetes manifests for policy evaluation
@@ -264,7 +309,7 @@ jobs:
   sonar-analysis:
     name: SonarQube Analysis
     needs: build-test
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/spring-boot-4-security-upgrade' || github.ref == 'refs/heads/feature/zero-downtime-db-migration')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/spring-boot-4-security-upgrade' || github.ref == 'refs/heads/feature/zero-downtime-db-migration' || github.ref == 'refs/heads/feat/day3-security-enforcement')
     runs-on: [self-hosted, Linux, X64, sonarqube]
 
     steps:
@@ -295,7 +340,7 @@ jobs:
             -Dsonar.projectKey=novapay-payments-api \
             -Dsonar.qualitygate.wait=true
 
-  # Publish after required CI, policy and Sonar jobs pass; ZAP remains informational.
+  # Publish only after required CI, security, policy and Sonar gates pass.
   publish-image:
     name: Publish Verified Commit Image to GHCR
     needs: [build-test, docker-smoke, policy-gate, sonar-analysis]
