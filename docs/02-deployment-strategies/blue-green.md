@@ -120,3 +120,31 @@ The following components were deployed and verified in the local `novapay-demo` 
 - No Istio VirtualService, Redis session store, automated rollback policy or canary traffic progression was deployed.
 - Sustained-load testing during traffic switching has not yet been performed. Therefore, production-grade zero-downtime behaviour is not claimed.
 - The local test validates application and database continuity using synthetic payment data. It does not establish production or regulatory compliance.
+
+
+## 10. Minikube Verification Evidence — 8 December 2026
+
+A fresh Blue-Green deployment and rollback test was completed successfully in the novapay-demo namespace.
+
+- Added a wait-for-postgres init container to both Blue and Green deployments.
+- Both application deployments completed rollout successfully.
+- Both application pods reached 1/1 Ready with zero restarts.
+- PostgreSQL remained Running with its persistent storage.
+- Blue readiness returned HTTP 200 with database status UP.
+- Green readiness returned HTTP 200 with database status UP.
+- A synthetic payment was created through Blue with HTTP 201.
+- Payment ID: 975a0687-abf2-4b6f-8a8b-22803a5af374
+- Green preview retrieved the same payment with HTTP 200.
+- The active Service was switched to Green; its endpoint became 10.244.0.7:8080.
+- The same payment was retrieved through the active Green Service.
+- The Service was rolled back to Blue; its endpoint became 10.244.0.6:8080.
+- The same payment remained retrievable after rollback.
+- Final Service selector: app=novapay, version=blue.
+
+The test used synthetic payment data only.
+
+Limitations:
+- Blue and Green use different image tags but currently contain the same application source code.
+- Traffic switching and rollback were performed manually.
+- Weighted Canary traffic, Istio routing, automated rollback and sustained-load testing are not implemented.
+- Production-grade zero-downtime behaviour is not claimed.

@@ -174,3 +174,24 @@ This is a local Kubernetes demonstration, not a production deployment.
 - Istio, Redis, canary traffic percentages and automated rollback are not implemented in this demo.
 - Sustained-load zero-downtime behaviour has not yet been validated.
 - Kubernetes Secret values are not encrypted merely because they are base64-encoded. Production deployments require appropriate secret management and access controls.
+
+
+## 11. Verification Record — 8 December 2026
+
+A fresh Minikube test verified:
+- Blue and Green deployments rolled out successfully.
+- Both application pods reached Ready with zero restarts.
+- Both readiness endpoints returned HTTP 200 with database status UP.
+- A synthetic payment created through Blue returned HTTP 201.
+- Green preview retrieved the same payment with HTTP 200.
+- The active Service was switched to Green and its endpoint was verified.
+- The same payment was retrieved through the active Green Service.
+- The Service was rolled back to Blue and its endpoint was verified.
+- The same payment remained available after rollback.
+- Final active Service selector: app=novapay, version=blue.
+
+Test payment ID: 975a0687-abf2-4b6f-8a8b-22803a5af374
+
+Both application deployments now include a wait-for-postgres init container. It waits for PostgreSQL to accept connections before the application container starts.
+
+Weighted Canary traffic and automated rollback remain unimplemented.
