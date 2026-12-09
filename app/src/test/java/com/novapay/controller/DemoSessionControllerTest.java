@@ -79,4 +79,9 @@ class DemoSessionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId", not(blankOrNullString())));
     }
+    @Test
+    void createSession_withoutCsrfToken_returnsForbidden() throws Exception {
+        mockMvc.perform(post(BASE))
+                .andExpect(status().isForbidden());
+    }
 }
