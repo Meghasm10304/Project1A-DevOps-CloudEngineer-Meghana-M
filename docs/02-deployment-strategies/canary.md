@@ -1,128 +1,251 @@
 
 # Canary Deployment Runbook
 
-## 1. Purpose and Scope
+## 1. Purpose
 
-This document defines the proposed staged Canary rollout for NovaPay. It describes traffic progression, validation criteria, statistical evaluation and rollback decisions.
+This runbook defines NovaPay's canary deployment strategy and records the current AWS K3s/Istio implementation.
 
-**Design status:** Proposed target design. Traffic splitting, automated analysis and Kubernetes/Istio resources are not claimed to be deployed by this document.
+A canary deployment gradually directs a controlled portion of production traffic to a candidate release while the stable release continues serving the remaining traffic.
 
-## 2. Traffic Progression
+The current AWS implementation demonstrates manually configured weighted traffic routing. It does not yet implement automated canary progression or metrics-driven rollback.
 
-Canary gradually increases traffic to the candidate version while the stable version continues serving the remaining customers.
+## 2. Implementation status
 
-| Phase | Candidate Traffic | Stable Traffic | Observation Period |
-|---|---:|---:|---:|
-| 1 – Initial | 1–2% | 98–99% | 15 minutes |
-| 2 – Expanded | 5–10% | 90–95% | 30 minutes |
-| 3 – Wider Rollout | 25–50% | 50–75% | 60 minutes |
-| 4 – Full Promotion | 100% | 0% | 24-hour bake |
+| Capability | Local Minikube | AWS K3s |
+|---|---|---|
+| Blue and Green application Deployments | Implemented | Implemented |
+| Istio traffic splitting | Not implemented | Implemented |
+| Weighted 90/10 routing | Not implemented | Manually configured and tested |
+| Traffic distribution sample | Not implemented | 100 requests: 88 Blue, 12 Green |
+| Failed requests in recorded sample | Not applicable | 0 |
+| Manual Blue-only rollback | Service selector rollback tested | 20/20 Blue responses verified |
+| Automated traffic progression | Not implemented | Not implemented |
+| Automated metric-based rollback | Not implemented | Not implemented |
+| Prometheus/Grafana SLO integration | Not implemented | Not implemented |
+| Different application versions in both colours | Not demonstrated | Not demonstrated; same image digest |
 
-The ranges are intentional. Choose and record a specific percentage within the approved range before each phase.
+## 3. AWS implementation architecture
 
-Do not change traffic during an observation window unless pausing or rolling back.
+The AWS demonstration uses:
 
-## 3. Promotion Gates
+- EC2-hosted K3s.
+- Istio 1.32.1.
+- Istio Gateway `novapay-gateway`.
+- Istio DestinationRule `novapay-destination`.
+- Istio VirtualService `novapay-routing`.
+- Kubernetes Service `novapay`.
+- Blue and Green application Deployments.
+- Shared PostgreSQL and Redis StatefulSets.
 
-| Phase | Required Acceptance Criteria |
+The DestinationRule identifies Blue and Green subsets using Kubernetes pod labels.
+
+The VirtualService distributes ingress traffic between the two subsets.
+
+### Current configured weights
+
+| Subset | Weight |
+|---|---:|
+| Blue | 90% |
+| Green | 10% |
+
+Both application colours currently use the same immutable GHCR image digest. The environment identifier distinguishes their responses.
+
+This validates Istio traffic splitting but does not validate the behaviour of a new application release.
+
+## 4. Target canary progression
+
+The following stages define the intended future rollout process. They are a target operating procedure, not a claim that automated progression has already been implemented.
+
+| Phase | Candidate traffic | Observation window | Decision |
+|---|---:|---|---|
+| Initial exposure | 1–2% | At least 15 minutes | Verify health and basic behaviour |
+| Early canary | 5–10% | At least 30 minutes | Compare errors and latency |
+| Expanded canary | 25–50% | At least 60 minutes | Validate sustained behaviour |
+| Full rollout | 100% | At least 24 hours of post-release monitoring | Complete rollout if gates remain healthy |
+
+The actual duration must account for traffic volume, payment activity, business risk and the ability to detect regressions.
+
+The current AWS demonstration uses a manually configured 90/10 split. It has not demonstrated every phase in this progression table.
+
+## 5. Promotion gates
+
+Before promoting a candidate, the deployment process should evaluate:
+
+### Application health
+
+- Kubernetes readiness remains healthy.
+- Liveness checks remain successful.
+- No unexpected container restarts occur.
+- Application startup and dependency connectivity are successful.
+
+### Reliability
+
+- HTTP 5xx rate remains within the defined service objective.
+- Payment failures do not exceed the approved baseline.
+- No unexplained increase in timeouts occurs.
+- No duplicate or inconsistent payment operations are detected.
+
+### Performance
+
+- p95 and p99 latency remain within the defined service objectives.
+- CPU and memory remain within resource limits.
+- Database connection pools remain healthy.
+- Redis connectivity and session behaviour remain healthy.
+
+### Business correctness
+
+- Payment state remains durable.
+- Idempotency protections remain effective.
+- Database migrations remain compatible with both active application colours.
+- Session continuity is maintained where required.
+
+Promotion must stop when a required gate fails.
+
+## 6. Rollback policy
+
+The intended automated rollback policy should:
+
+1. Detect a failed health or reliability gate.
+2. Stop further candidate promotion.
+3. Route traffic to the previously stable subset.
+4. Verify the stable subset receives traffic.
+5. Record the failure reason and deployment metadata.
+6. Notify the responsible operator.
+7. Preserve diagnostic logs and metrics.
+
+The current AWS rollback procedure is manual.
+
+### Demonstrated AWS rollback
+
+The AWS demonstration changed the VirtualService weights to:
+
+| Subset | Rollback weight |
+|---|---:|
+| Blue | 100% |
+| Green | 0% |
+
+A separate sample returned 20 Blue responses out of 20 requests.
+
+The final VirtualService configuration was restored to Blue 90% and Green 10%.
+
+This verifies manual routing rollback. It does not demonstrate an automated health-based rollback controller.
+
+## 7. Traffic distribution validation
+
+The AWS 90/10 routing test used 100 requests through the Istio ingress gateway.
+
+Recorded results:
+
+| Result | Requests |
+|---|---:|
+| Blue responses | 88 |
+| Green responses | 12 |
+| Unknown responses | 0 |
+| Failed responses | 0 |
+| Total | 100 |
+
+Configured weights:
+
+- Blue: 90%.
+- Green: 10%.
+
+The observed 88/12 result is a probabilistic sample and is consistent with the configured weights. It should not be interpreted as an exact guarantee of traffic distribution for every finite sample.
+
+This test validates that both subsets received traffic and that all sampled requests succeeded.
+
+It does not establish sustained-load performance, a formal statistical confidence interval, or production availability.
+
+## 8. Monitoring and analysis target
+
+A future automated canary controller should use metrics from a monitoring platform such as Prometheus and Grafana.
+
+Recommended signals:
+
+| Signal | Purpose |
 |---|---|
-| 1 | Error rate below 0.1%; p99 latency below 200 ms; health checks pass |
-| 2 | Error rate below 0.05%; no critical alerts; payment checks pass |
-| 3 | Agreed SLOs satisfied; no material degradation against stable version |
-| 4 | SLOs maintained throughout the 24-hour bake; no unresolved critical alerts |
+| Request rate | Confirm traffic reaches both subsets |
+| HTTP 5xx rate | Detect application errors |
+| p95/p99 latency | Detect performance regressions |
+| Pod readiness | Detect unhealthy candidate instances |
+| CPU and memory | Detect resource pressure |
+| Database errors | Detect persistence problems |
+| Redis errors | Detect session-store problems |
+| Payment failure rate | Detect business-impacting regressions |
 
-These are proposed assessment thresholds, not regulatory limits. Validate them against actual application baselines and approved SLOs before production use.
+The thresholds must be explicitly configured and validated against a baseline before automated promotion is enabled.
 
-A phase advances only after its full observation period and all required checks pass.
+Prometheus/Grafana-based automated analysis is not part of the current AWS implementation.
 
-## 4. Statistical Evaluation
+## 9. Operational safeguards
 
-Compare the candidate with the stable version over the same time window and against a rolling seven-day baseline.
+- Use immutable image digests.
+- Keep database migrations backward-compatible.
+- Maintain a stable application subset during candidate validation.
+- Use shared durable payment storage.
+- Keep session state outside application pods.
+- Use idempotency controls for payment operations.
+- Preserve deployment and traffic-routing evidence.
+- Require explicit approval for production promotion.
+- Ensure rollback does not rely on reversing incompatible database migrations.
 
-- **Welch's t-test:** Compare latency measurements when assumptions and sample quality are appropriate.
-- **Chi-squared test:** Compare error and success proportions when expected cell counts are adequate. Otherwise, use an appropriate exact method.
-- **95% confidence intervals:** Report uncertainty and practical effect sizes, not only p-values.
-- Define minimum sample sizes and request counts before rollout.
-- Evaluate individual payment operations where aggregate metrics could hide a critical failure.
-- Treat low traffic, missing telemetry or inconclusive results as a pause, not a pass.
+A successful traffic split alone does not prove that a new release is safe.
 
-A non-significant result does not prove equivalence. Promotion requires operational thresholds, adequate samples and review of payment-specific signals.
+## 10. Current evidence
 
-## 5. Promotion, Pause and Rollback
+The AWS implementation records:
 
-### Promote
+- Istio Gateway and routing configuration.
+- DestinationRule Blue and Green subsets.
+- Final 90/10 VirtualService weights.
+- Blue and Green immutable image references.
+- 100-request traffic distribution sample.
+- Zero failed and unknown responses in that sample.
+- Manual Blue-only rollback test.
+- Final application and data-service health.
+- Istio configuration analysis.
 
-- Observation period is complete.
-- Phase-specific thresholds pass.
-- No critical alerts or payment-integrity concerns exist.
-- Telemetry and sample sizes are sufficient.
-- The reviewer records approval and the next traffic percentage.
+Evidence is stored under:
 
-### Pause
+`evidence/day4-aws/`
 
-- Metrics are inconclusive or sample volume is insufficient.
-- Telemetry is missing or unreliable.
-- A non-critical threshold is close to breach and requires investigation.
-- Hold the current traffic split, stop progression and alert the owner.
+Relevant files include:
 
-### Rollback
+- `03-istio-routing.yaml`
+- `04-image-references.txt`
+- `05-final-canary-weights.txt`
+- `06-final-health.txt`
+- `07-istio-analysis.txt`
+- `09-final-istio-configuration.yaml`
+- `10-canary-traffic-results.txt`
+- `10-rollback-test.txt`
 
-- A critical payment-integrity condition occurs.
-- A defined rollback threshold is breached.
-- Candidate health checks repeatedly fail.
-- Image or configuration mismatch is detected.
-- Route all traffic to the stable version, verify the effective route and preserve evidence.
+## 11. Outstanding work
 
-## 6. Operational Monitoring
+The following items remain future implementation work:
 
-Monitor candidate and stable versions separately for:
+- Deploy two different application image digests.
+- Implement automated canary progression.
+- Integrate Prometheus/Grafana metrics.
+- Configure explicit automated promotion thresholds.
+- Implement automated health-based rollback.
+- Perform sustained-load traffic tests.
+- Measure error rate and latency under load.
+- Validate payment correctness during a real version transition.
+- Validate graceful draining of in-flight requests.
+- Validate multi-node resilience and production infrastructure requirements.
 
-- HTTP error rate and status-code distribution.
-- p95 and p99 latency.
-- Payment approval and success rate.
-- Duplicate-payment and idempotency indicators.
-- CPU, memory, pod restarts and readiness.
-- Redis session-store health and database connectivity.
-- Queue depth and age of outstanding settlement work.
-- Traffic percentages and actual image digests.
+## 12. Acceptance criteria
 
-Prometheus and Grafana should monitor these signals in the target design.
-
-Alerts should identify the version, phase, metric, observation window and action taken.
-
-## 7. Safety Controls
-
-- Use synthetic payment data for assessment tests.
-- Keep schema changes backward-compatible while both versions receive traffic.
-- Preserve durable transaction state.
-- Do not rely on Redis as the financial source of truth.
-- Use idempotency keys and safe retry/reconciliation procedures.
-- Verify candidate pods run the intended immutable image digest and configuration.
-- Maintain a kill-switch that freezes progression and returns routing to stable.
-- Check release approvals and the deployment blackout calendar before production rollout.
-
-## 8. Evidence to Retain
-
-Record:
-
-- Selected traffic percentage.
-- Phase start and end times.
-- Stable and candidate image digests.
-- Sample counts.
-- Error and latency measurements.
-- Confidence intervals.
-- Payment validation results.
-- Alerts and rollout decisions.
-- Reviewer or approver.
-- Rollback evidence, if applicable.
-
-## 9. Acceptance Checklist
-
-- [ ] All four phases and observation periods are defined.
-- [ ] Phase-specific success criteria are explicit.
-- [ ] Promotion, pause and rollback decisions are documented.
-- [ ] Statistical methods and low-volume limitations are addressed.
-- [ ] Payment, session, database and resource signals are included.
-- [ ] Image/configuration verification and kill-switch are specified.
-- [ ] Evidence and approval records are defined.
-- [ ] Architecture is labelled as proposed until implemented and tested.
+- [x] AWS K3s environment deployed.
+- [x] Istio Gateway configured.
+- [x] Blue and Green DestinationRule subsets configured.
+- [x] 90/10 VirtualService weights configured.
+- [x] Both subsets received sampled ingress traffic.
+- [x] 100-request traffic sample completed with zero failures.
+- [x] Manual Blue-only rollback verified.
+- [x] Final 90/10 configuration restored.
+- [ ] Different application releases tested.
+- [ ] Automated canary progression implemented.
+- [ ] Metrics-driven promotion implemented.
+- [ ] Automated rollback implemented.
+- [ ] Sustained-load validation completed.

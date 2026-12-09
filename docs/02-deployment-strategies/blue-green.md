@@ -1,174 +1,233 @@
 
 # Blue-Green Deployment Runbook
 
-## 1. Purpose and Scope
+## 1. Purpose
 
-This document defines the proposed Blue-Green deployment procedure for NovaPay. It complements the main deployment strategy by describing the release sequence, validation checks, traffic switching and rollback actions.
+This runbook describes NovaPay's Blue-Green deployment strategy and distinguishes between the two environments used for implementation:
 
-**Implementation status:** Blue-Green application deployment, shared PostgreSQL and manual Service-selector switching are implemented and tested locally on Minikube. Redis-backed HTTP sessions are implemented and integration-tested in the application and local Docker Compose stack. A Redis service for the Minikube Blue-Green environment, Istio routing and production traffic management remain unimplemented.
+1. Local Minikube: manual Kubernetes Service selector switching.
+2. AWS EC2-hosted K3s: Istio Gateway and VirtualService-based routing between Blue and Green subsets.
 
-## 2. Environment Architecture
+The environments are separate demonstrations. Their capabilities and evidence must not be treated as interchangeable.
 
-| Component | Responsibility |
-|---|---|
-| Blue | Current stable application environment |
-| Green | Inactive environment receiving the candidate release |
-| Istio Gateway | Entry point for application traffic |
-| Istio VirtualService | Controls traffic routing |
-| Redis | Shared HTTP session storage; application and Compose integration implemented, Kubernetes deployment not yet implemented |
-| PostgreSQL | Durable application and transaction data |
+## 2. Implementation status
 
-Only one colour normally receives production traffic. Both environments must use compatible database schemas and session formats.
+| Capability | Local Minikube | AWS K3s |
+|---|---|---|
+| Blue deployment | Implemented and tested | Implemented and tested |
+| Green deployment | Implemented and tested | Implemented and tested |
+| Shared PostgreSQL | Implemented and tested | Implemented and tested |
+| Persistent database storage | 1 GiB PVC | 2 GiB PVC |
+| Redis-backed Spring sessions | Application and Compose integration tested | Kubernetes Redis and cross-colour session sharing tested |
+| Traffic switching | Manual Kubernetes Service selector | Istio VirtualService |
+| Weighted traffic routing | Not implemented | Manual 90/10 routing tested |
+| Manual Blue rollback | Tested | Tested |
+| Automated rollback | Not implemented | Not implemented |
+| Different application releases in Blue and Green | Not demonstrated | Not demonstrated; both use the same image digest |
+| Multi-node high availability | Not implemented | Not implemented |
 
-## 3. Preconditions
+## 3. Architecture
 
-Before starting a deployment, confirm:
+### 3.1 Local Minikube
 
-- The candidate image is immutable and its digest is recorded.
-- The candidate configuration and required secrets are available.
-- Database migrations are backward-compatible with both application versions.
-- Redis health and cross-version session compatibility are verified.
-- Active and inactive environment versions and pod health are recorded.
-- Smoke tests and synthetic payment tests use synthetic data only.
-- The deployment blackout calendar and change approval are checked.
-- A rollback operator and communication channel are identified.
+The local demonstration runs in the `novapay-demo` namespace.
 
-If a precondition fails, do not begin the traffic switch.
+Components:
 
-## 4. Release Procedure
+- `novapay-blue` Deployment.
+- `novapay-green` Deployment.
+- `novapay` Service selecting the active colour.
+- `novapay-green-preview` Service for direct Green validation.
+- PostgreSQL StatefulSet with persistent storage.
 
-1. **Deploy to inactive colour:** Deploy the candidate image to Green while Blue continues serving production traffic.
-2. **Verify deployment identity:** Check every Green pod's image digest, configuration version, readiness and dependency connectivity.
-3. **Validate behaviour:** Run health checks, smoke tests and a synthetic payment flow. Verify that a session created through Blue can be read through Green.
-4. **Approve the switch:** Review test evidence, active version inventory, blackout status and approval record.
-5. **Drain and switch:** Stop sending new requests to Blue, allow existing operations to finish or enter a durable recovery state, then update the Istio VirtualService to route new traffic to Green.
-6. **Observe:** Check error rate, latency, payment success, pod health, Redis and database connectivity. Keep Blue available as the rollback target until the release is accepted.
+The active Service selector is changed manually to switch traffic between Blue and Green.
 
-Confirm the effective route after the routing change rather than assuming that an API update proves traffic has moved.
+Redis-backed sessions are implemented in the application and Docker Compose integration. This does not mean the local Minikube deployment has a shared Kubernetes Redis instance.
 
-## 5. Graceful Draining and Transaction Safety
+### 3.2 AWS K3s
 
-- Mark old pods unready before termination so they stop receiving new work.
-- Allow ordinary in-flight HTTP requests approximately 30–60 seconds to finish.
-- Allow payment or settlement work up to 5 minutes where required. Otherwise, move it to a durable queue or recovery mechanism.
-- Set and test a termination grace period of at least 5 minutes for the proposed workload.
-- Use idempotency keys and durable transaction state.
-- Never assume a timed-out payment failed without checking its recorded state.
-- Do not reverse committed transactions during an application rollback.
-- Redis is configured as the Spring Session store in the application and local Compose stack. Kubernetes cross-colour session continuity is not yet demonstrated. PostgreSQL remains the durable source of truth for financial records.
+The AWS demonstration runs on a separate EC2-hosted K3s cluster.
 
-If an operation cannot finish safely, keep the old workload available or use a verified recovery path. Do not force termination merely to meet a deployment timer.
+Components:
 
-## 6. Rollback
+- Blue and Green application Deployments.
+- Kubernetes Service `novapay`.
+- Istio Gateway `novapay-gateway`.
+- Istio DestinationRule `novapay-destination`.
+- Istio VirtualService `novapay-routing`.
+- PostgreSQL StatefulSet and persistent volume.
+- Redis StatefulSet and persistent volume.
 
-Trigger rollback for failed smoke tests, critical payment-integrity issues, sustained health-check failures, image or configuration mismatch, or material error and latency regression.
+Istio routes ingress traffic to the Blue and Green subsets according to the configured VirtualService weights.
 
-1. Freeze further rollout activity and alert the responsible operator.
-2. Restore the VirtualService route to the previous stable colour.
-3. Verify effective routing and stable pod readiness.
-4. Confirm payment processing and transaction state using synthetic test evidence.
-5. Preserve logs, metrics, image digests, configuration versions and change records.
-6. Investigate database compatibility separately. Application rollback does not automatically reverse schema changes.
+Both application Deployments currently use the same immutable GHCR image digest. Their `APP_ENVIRONMENT` values distinguish the responses for routing validation.
 
-## 7. Evidence to Retain
+This proves traffic distribution between two deployment subsets, but does not prove a rollout between two different application versions.
 
-| Evidence | What it demonstrates |
-|---|---|
-| Release record | Candidate version, image digest and configuration version |
-| Pod inventory | Actual versions and readiness in both colours |
-| Test output | Health, smoke, session continuity and synthetic payment checks |
-| Routing record | Before and after traffic destinations |
-| Drain record | In-flight request and job handling |
-| Monitoring snapshot | Error rate, latency, payment success and dependency health |
-| Rollback record | Trigger, route restoration and recovery verification |
+## 4. Preconditions
 
-## 8. Acceptance Checklist
+Before a production Blue-Green release:
 
-- [ ] Inactive colour deployed without interrupting active traffic.
-- [ ] Image digest and configuration verified on every candidate pod.
-- [ ] Health, smoke, session continuity and synthetic payment checks passed.
-- [ ] Database compatibility and payment recovery controls reviewed.
-- [ ] Old colour drained safely before termination.
-- [ ] Traffic switch and effective route verified.
-- [ ] Stable colour retained for rollback until acceptance.
-- [ ] Evidence recorded and architecture status labelled accurately.
+- Build and verify the application image.
+- Publish and record an immutable image digest.
+- Confirm the candidate Deployment is healthy and Ready.
+- Verify database connectivity and migration compatibility.
+- Confirm secrets and configuration are available.
+- Verify shared session-store connectivity where sessions are required.
+- Run health, smoke, and payment API tests.
+- Confirm monitoring and rollback procedures are available.
+- Obtain the required release approval.
 
-## 9. Local Minikube Implementation Evidence
+Database changes must follow an expand-migrate-contract approach so that both application versions can safely operate during a transition.
 
-**Test date:** 5 December 2026
+## 5. Local Minikube deployment procedure
 
-The following components were deployed and verified in the local `novapay-demo` Kubernetes namespace:
+1. Deploy or update the inactive colour.
+2. Wait for the Deployment rollout to complete.
+3. Verify the candidate pods are Ready.
+4. Test the candidate through its preview Service.
+5. Verify payment and database behaviour.
+6. Change the active `novapay` Service selector to the candidate colour.
+7. Test the application through the active Service.
+8. Observe health and application responses.
+9. If validation fails, restore the Service selector to the previous colour.
 
-- PostgreSQL 16 StatefulSet with a bound 1 GiB PersistentVolumeClaim.
-- Blue and Green application Deployments, each with one Ready replica.
-- Shared PostgreSQL connectivity from both application deployments.
-- Application readiness and liveness endpoints returned HTTP 200.
-- A synthetic payment was created through Blue and retrieved through Green using the same payment ID.
-- The active Kubernetes Service selector was changed from Blue to Green.
-- Traffic was switched back to Blue for a rollback test. Retrieving the existing synthetic payment returned HTTP 200 with the original payment data.
-- The Service selector was restored to Green and verified.
-- Both application deployments and PostgreSQL remained Ready after the tests.
-- Kubernetes manifests passed `kubectl apply --dry-run=client`.
+The local demonstration uses manual Service selector changes. It does not use an Istio VirtualService.
 
-**Implementation limitations:**
+## 6. AWS K3s deployment procedure
 
-- Blue uses `novapay/payments-api:local`, while Green uses `novapay/payments-api:green-v2`.
-- Green's `green-v2-demo` release identifier was verified through `/actuator/info` via both the preview Service and the main application Service.
-- The existing synthetic payment was successfully retrieved through the main Service after Green promotion, confirming shared database continuity.
-- The two image artifacts currently contain the same application source code. This demonstrates release-artifact separation, not a functional application-code upgrade.
-- Traffic switching and rollback were performed manually by changing the Kubernetes Service selector.
-- No Istio VirtualService, Kubernetes Redis deployment, automated rollback policy or canary traffic progression was deployed. Redis-backed application sessions are implemented and tested separately through Docker Compose and Testcontainers.
-- Sustained-load testing during traffic switching has not yet been performed. Therefore, production-grade zero-downtime behaviour is not claimed.
-- The local test validates application and database continuity using synthetic payment data. It does not establish production or regulatory compliance.
+1. Deploy the candidate application Deployment.
+2. Verify pod readiness and sidecar readiness.
+3. Verify PostgreSQL and Redis connectivity.
+4. Validate application health through the Istio ingress gateway.
+5. Confirm DestinationRule subsets match the application pod labels.
+6. Change VirtualService weights to direct traffic to the intended colour.
+7. Validate the response identity and error rate.
+8. Observe traffic distribution.
+9. If validation fails, route 100% of traffic to the previous stable colour.
 
+The demonstrated AWS configuration uses a 90/10 Blue/Green split. The rollback demonstration changes the weights to 100/0 in favour of Blue.
 
-## 10. Minikube Verification Evidence — 8 December 2026
+These are manual configuration changes, not an automated rollout controller.
 
-A fresh Blue-Green deployment and rollback test was completed successfully in the novapay-demo namespace.
+## 7. Graceful shutdown and connection draining
 
-- Added a wait-for-postgres init container to both Blue and Green deployments.
-- Both application deployments completed rollout successfully.
-- Both application pods reached 1/1 Ready with zero restarts.
-- PostgreSQL remained Running with its persistent storage.
-- Blue readiness returned HTTP 200 with database status UP.
-- Green readiness returned HTTP 200 with database status UP.
-- A synthetic payment was created through Blue with HTTP 201.
-- Payment ID: 975a0687-abf2-4b6f-8a8b-22803a5af374
-- Green preview retrieved the same payment with HTTP 200.
-- The active Service was switched to Green; its endpoint became 10.244.0.7:8080.
-- The same payment was retrieved through the active Green Service.
-- The Service was rolled back to Blue; its endpoint became 10.244.0.6:8080.
-- The same payment remained retrievable after rollback.
-- Final Service selector: app=novapay, version=blue.
+NovaPay configures Spring Boot graceful shutdown.
 
-The test used synthetic payment data only.
+A production rollout must additionally validate:
 
-Limitations:
-- Blue and Green use different image tags but currently contain the same application source code.
-- Traffic switching and rollback were performed manually.
-- Weighted Canary traffic, Istio routing, automated rollback and sustained-load testing are not implemented.
-- Production-grade zero-downtime behaviour is not claimed.
+- Readiness is removed before the application process exits.
+- New requests stop reaching the terminating pod.
+- Existing HTTP requests are allowed to finish.
+- In-flight payment operations are protected against duplicate processing.
+- Durable payment state is committed before shutdown.
+- Session state is stored outside the application pod.
+- Kubernetes termination grace periods exceed the tested shutdown duration.
 
+The strategy target is to allow approximately 30–60 seconds for ordinary HTTP requests and up to five minutes for long-running payment operations where required.
 
-## 11. Redis Session Implementation Evidence — 8 December 2026
+The exact termination grace period must be based on measured application shutdown and request-draining behaviour. The current AWS application manifests configure 45 seconds; the local manifests configure 40 seconds. Neither value proves that five-minute payment draining has been validated.
 
-The application now uses Spring Session with Redis as its HTTP session store.
+## 8. Rollback
 
-Implemented application behaviour:
+### Local Minikube
 
-- `POST /api/v1/demo-session` creates a synthetic HTTP session and stores a generated identifier and creation timestamp.
-- `GET /api/v1/demo-session` retrieves the existing session using the session cookie; it returns HTTP 404 when no valid demo session exists.
-- `DELETE /api/v1/demo-session` invalidates the session and returns HTTP 204.
-- The session cookie is configured as HTTP-only, with SameSite set to `lax`; the Secure flag is environment-configurable.
-- The configured session timeout defaults to 30 minutes.
-- Docker Compose includes Redis 7 with append-only persistence, a named volume, a health check and health-gated application startup.
-- Integration tests use a Redis 7 Testcontainer and verify session creation, retrieval and invalidation. The health integration test also verifies Redis availability.
-- `mvn clean verify` passed with 52 unit tests and 17 integration tests; JaCoCo coverage checks passed.
+- Restore the `novapay` Service selector to the previous colour.
+- Verify the Service endpoints.
+- Check application health.
+- Verify previously created payment data remains accessible.
 
-**Boundaries and limitations:**
+### AWS K3s
 
-- The demo session contains no authentication credentials, customer identity or sensitive payment data.
-- The Compose configuration uses one Redis instance. It does not provide Redis clustering, replication, failover or high availability.
-- Kubernetes Blue and Green deployments have not yet been configured to use a shared Redis service.
-- Cross-colour session continuity, Redis failure recovery and production-scale session behaviour have not been validated.
-- PostgreSQL remains the durable source of truth for payment records. Redis is used for HTTP session state only.
+- Set the previous stable subset to 100%.
+- Set the candidate subset to 0%.
+- Verify responses through the Istio ingress gateway.
+- Confirm the response identity is the expected colour.
+- Inspect application and pod health.
+- Restore the intended canary weights only after the rollback demonstration is complete and the candidate is considered safe.
+
+Rollback of application traffic does not automatically reverse database migrations. Database rollback compatibility must be designed and tested independently.
+
+## 9. Local Minikube verification evidence
+
+### Blue-Green and PostgreSQL validation
+
+The local demonstration verified:
+
+- PostgreSQL 16 StatefulSet running with a bound 1 GiB PVC.
+- Blue and Green Deployments successfully rolled out.
+- Both colours became Ready.
+- Readiness and liveness endpoints returned successful responses.
+- A synthetic payment was created through Blue.
+- The same payment was retrieved through Green.
+- The active Service selector was switched to Green.
+- The same payment remained accessible through the active Service.
+- The selector was restored to Blue.
+- The payment remained accessible after rollback.
+
+The local Blue and Green images used different tags, but this demonstration did not establish that they contained different application source versions.
+
+### Redis session integration
+
+The application implements Redis-backed Spring sessions.
+
+The Docker Compose and Testcontainers integration covers Redis-backed session behaviour. The local Minikube Blue-Green deployment does not have a shared Kubernetes Redis instance configured.
+
+The session demonstration uses synthetic data only and does not store real customer credentials or payment information in the session.
+
+## 10. AWS K3s and Istio verification evidence
+
+The separate AWS implementation verified:
+
+- K3s and Istio installed on an EC2-hosted cluster.
+- Istio Gateway, DestinationRule and VirtualService configured.
+- Blue and Green application Deployments running.
+- PostgreSQL StatefulSet running with a bound 2 GiB PVC.
+- Redis StatefulSet running with a bound 1 GiB PVC.
+- Both application colours connected to the shared PostgreSQL and Redis services.
+- A Redis-backed session created through Blue and retrieved through Green.
+- Session invalidation returned the expected result.
+- Application health was accessible through the Istio ingress gateway.
+- Configured traffic weights were Blue 90% and Green 10%.
+- A 100-request sample returned 88 Blue responses and 12 Green responses.
+- All 100 requests succeeded; there were no unknown responses.
+- A separate Blue-only rollback test returned 20 Blue responses out of 20 requests.
+- The final VirtualService configuration was restored to Blue 90% and Green 10%.
+
+The observed 88/12 distribution is consistent with probabilistic routing at configured 90/10 weights. A finite sample is not expected to match the configured weights exactly.
+
+Both AWS colours used the same immutable GHCR digest. Therefore, this test validates routing and session continuity, not a release upgrade between two different application versions.
+
+## 11. Current limitations
+
+The following capabilities remain outstanding:
+
+- Automated Blue-Green deployment orchestration.
+- Automated health-based rollback.
+- Validation with two different application image digests.
+- Sustained-load and statistically meaningful availability testing.
+- Measured graceful draining of long-running payment requests.
+- Multi-node Kubernetes resilience.
+- Highly available PostgreSQL and Redis.
+- Production TLS and secure session-cookie configuration on the AWS demonstration ingress.
+- Production monitoring and alerting integration.
+
+The current AWS environment is a single-node demonstration cluster using K3s local-path persistent storage. It must not be represented as a highly available production environment.
+
+## 12. Acceptance criteria
+
+- [x] Local Blue and Green Deployments created.
+- [x] Local shared PostgreSQL storage validated.
+- [x] Local payment data retrieved across colours.
+- [x] Local manual Service switching and rollback tested.
+- [x] Redis-backed application session integration tested.
+- [x] AWS Blue and Green Deployments created.
+- [x] AWS PostgreSQL and Redis StatefulSets deployed with persistent volumes.
+- [x] AWS Redis session sharing across colours tested.
+- [x] Istio Gateway and weighted routing configured.
+- [x] AWS 90/10 traffic distribution sampled.
+- [x] AWS manual Blue-only rollback tested.
+- [ ] Different application releases validated across colours.
+- [ ] Automated rollback implemented and tested.
+- [ ] Sustained-load zero-interruption validation completed.
+- [ ] Production multi-node resilience validated.
