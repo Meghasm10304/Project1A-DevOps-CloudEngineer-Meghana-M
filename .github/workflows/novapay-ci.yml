@@ -49,7 +49,7 @@ jobs:
           cache-dependency-path: app/pom.xml
 
       - name: Build and run tests
-        run: mvn -B -ntp clean verify
+        run: mvn -B -ntp -U clean verify
 
       - name: Generate dependency SBOM with CycloneDX
         run: |
