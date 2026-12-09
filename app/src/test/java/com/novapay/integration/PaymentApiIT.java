@@ -234,7 +234,8 @@ class PaymentApiIT {
     void info_exposesApplicationMetadata() throws Exception {
         mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.app.name").value("NovaPay Payments API"));
+                .andExpect(jsonPath("$.app.name").value("NovaPay Payments API"))
+                .andExpect(jsonPath("$.app.release-track").value("canary-v2"));
     }
 
     @Test

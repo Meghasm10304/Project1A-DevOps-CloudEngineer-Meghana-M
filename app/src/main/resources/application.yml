@@ -81,6 +81,7 @@ info:
     name: NovaPay Payments API
     environment: ${APP_ENVIRONMENT:local}
     git-sha: ${GIT_SHA:unknown}   # lets the pipeline verify which build is serving traffic
+    release-track: canary-v2      # identifies the new AWS Green release image
 
 springdoc:
   api-docs:
