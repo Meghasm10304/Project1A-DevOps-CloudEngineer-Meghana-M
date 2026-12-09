@@ -70,7 +70,7 @@ Severity is assigned by the scanner and risk-ranking process. CVSS is one input,
 
 **Remediation:** Critical/High findings block release until corrected and rescanned. Medium findings require exploitability and impact review, owner, due date, and remediation. A failed scan requires repair of the target, authentication, OpenAPI input, or scanner execution followed by a rerun.
 
-**Implementation status:** ZAP API scanning and a separate High-risk report gate run in CI. The workflow also fails if scan/report generation fails. Authenticated DAST has been added to the local workflow and is pending fresh CI validation; the Medium threshold above is not demonstrated as enforced. ZAP does not replace production runtime web-application protection.
+**Implementation status:** ZAP API scanning and a separate High-risk report gate run in CI. The workflow also fails if scan/report generation fails. Baseline and authenticated ZAP API scanning and High-risk report enforcement were validated in GitHub Actions Run #48. The Medium threshold above is not demonstrated as enforced. ZAP does not replace production runtime web-application protection.
 
 **Mapping:** RBI 2026 Chapter V paragraphs 79–86 and 149–155; PCI DSS 6.4.1 and 6.4.2. ZAP is supporting test evidence, not the runtime protection required by 6.4.2.
 
@@ -138,7 +138,7 @@ All violations block by default. A waiver is valid only where the policy permits
 
 **Remediation:** Correct security context, remove host access, define resource requests/limits and probes, and use approved immutable image digests. OPA/evidence errors require fixing the policy, manifest, execution, or schema and rerunning validation.
 
-**Implementation status:** Three Rego policy modules, Python validation/evaluation, exception validation, policy tests, and JSON Schema-validated audit evidence are implemented. Local strict OPA validation passed and 12/12 Rego tests passed. CI evaluates selected Deployment manifests; cluster admission enforcement is not implemented.
+**Implementation status:** Three Rego policy modules, Python validation/evaluation, exception validation, policy tests, and JSON Schema-validated audit evidence are implemented. Local strict OPA validation passed and 18/18 Rego tests passed, including production image registry, digest immutability, and init-container provenance scenarios. CI evaluates selected Deployment manifests; cluster admission enforcement is not implemented.
 
 **Mapping:** RBI 2026 secure configuration and application security lifecycle themes; PCI DSS 6.2.1–6.2.4 and 6.5.1–6.5.6 where secure development and controlled deployment are in scope.
 
@@ -322,7 +322,7 @@ PCI DSS applicability is determined by the cardholder data environment and the e
 | Capability | Status |
 |---|---|
 | SonarQube SAST job and quality-gate wait | Implemented; numeric profile thresholds require independent configuration verification |
-| OWASP ZAP API scan and High-risk report enforcement | Baseline implemented; authenticated DAST added locally and pending fresh CI validation; Medium threshold enforcement not demonstrated |
+| OWASP ZAP API scan and High-risk report enforcement | Baseline and authenticated DAST with High-risk report enforcement validated in GitHub Actions Run #48; Medium threshold enforcement not demonstrated |
 | CycloneDX/Syft SBOM generation | Implemented |
 | Trivy report gate | Implemented; current gate blocks Critical and High findings above configured CVSS threshold |
 | Licence classification and prohibited identifier blocking | Implemented; Legal REVIEW findings currently non-blocking in CI |
@@ -334,6 +334,7 @@ PCI DSS applicability is determined by the cardholder data environment and the e
 | Scheduled exception expiry notifications | Not implemented |
 | Kubernetes admission enforcement | Not implemented |
 | Cosign image signing and signature verification in CI | Implemented; passed in GitHub Actions Run #45 |
+| SLSA provenance generation, signing and verification in CI | Implemented; passed in GitHub Actions Run #45 |
 | Full PCI DSS or RBI compliance attestation | Not provided by this project |
 
 ## 7. References
