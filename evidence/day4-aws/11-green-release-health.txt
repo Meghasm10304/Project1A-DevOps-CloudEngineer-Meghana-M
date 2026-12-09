@@ -1,0 +1,27 @@
+========== GREEN RELEASE HEALTH VERIFICATION ==========
+
+Environment: AWS EC2 K3s, namespace novapay-demo
+Deployment: novapay-green
+Application container: payments-api
+
+Kubernetes pod status after rollout:
+  novapay-green-6c49d94fbf-qhmgz
+  READY: 2/2
+  STATUS: Running
+  RESTARTS: 0
+
+Direct application readiness endpoint:
+  GET http://localhost:8080/actuator/health/readiness
+  Response:
+  {"components":{"db":{"status":"UP"},"readinessState":{"status":"UP"}},"status":"UP"}
+
+Direct application release identity endpoint:
+  GET http://localhost:8080/actuator/info
+  Response:
+  {"app":{"name":"NovaPay Payments API","environment":"aws-green","git-sha":"0dad438c3808107a0749b28f8f9f1285048865be","release-track":"canary-v2"},"build":{"artifact":"novapay-payments-api","name":"novapay-payments-api","time":"2026-12-09T16:51:21.071Z","version":"1.0.0-SNAPSHOT","group":"com.novapay"}}
+
+Result:
+  Green rollout successful.
+  Application readiness: UP.
+  Database health: UP.
+  Expected canary release identity confirmed.

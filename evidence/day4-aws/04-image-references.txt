@@ -1,2 +1,17 @@
-novapay-blue: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
-novapay-green: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
+========== AWS BLUE/GREEN IMAGE REFERENCES ==========
+
+novapay-blue:
+  environment: aws-blue
+  image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
+
+novapay-green:
+  environment: aws-green
+  image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:e550888410fe37ce9e4ebf7ce051dd47255709366f653065f492bbed494a4244
+  application commit: 0dad438c3808107a0749b28f8f9f1285048865be
+  release track: canary-v2
+
+Verification:
+  Green rollout completed successfully.
+  Green live /actuator/info response reported the expected environment,
+  commit SHA, and release track.
+  Blue and Green therefore use distinct immutable image digests.

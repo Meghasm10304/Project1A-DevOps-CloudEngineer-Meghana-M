@@ -1,9 +1,28 @@
-========== CANARY TRAFFIC TEST ==========
+========== LATEST CANARY TRAFFIC TEST ==========
+
+Test path: Istio ingress gateway /actuator/info
+Configured traffic weights: Blue 90%, Green 10%
+Total requests: 100
+Blue responses (aws-blue): 91
+Green responses (aws-green): 9
+Unknown responses: 0
+Failed responses: 0
+
+Result: Both distinct application releases received traffic.
+All 100 requests succeeded.
+Observed distribution is probabilistic and need not exactly match
+the configured weights.
+
+========== EARLIER CANARY TRAFFIC SAMPLE ==========
+
+Configured traffic weights: Blue 90%, Green 10%
 Total requests: 100
 Blue responses (aws-blue): 88
 Green responses (aws-green): 12
 Unknown responses: 0
 Failed responses: 0
-Configured traffic weights: Blue 90%, Green 10%
+
 Result: Both subsets received traffic; all 100 requests succeeded.
-Note: Observed distribution is probabilistic and need not exactly match configured weights.
+
+Note: These sequential request samples validate routing and successful
+responses. They are not sustained-load or statistical performance tests.
