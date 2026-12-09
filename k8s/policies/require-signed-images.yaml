@@ -1,0 +1,33 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: require-signed-novapay-images
+  annotations:
+    policies.kyverno.io/title: Require signed NovaPay images
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Require Cosign signatures from the trusted NovaPay GitHub Actions
+      workflow before allowing images into the novapay-demo namespace.
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-novapay-image-signatures
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - novapay-demo
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m*"
+          required: true
+          mutateDigest: true
+          verifyDigest: true
+          attestors:
+            - entries:
+                - keyless:
+                    subject: "https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/.github/workflows/novapay-ci.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"

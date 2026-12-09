@@ -350,6 +350,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Checkout source code
@@ -387,6 +389,27 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.image.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Verify build provenance attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          gh attestation verify \
+            "oci://${IMAGE}@${DIGEST}" \
+            --owner "${GITHUB_REPOSITORY_OWNER}"
+
+          echo "PASS: Build provenance attestation verified."
+
       - name: Record published image and immutable digest
         env:
           IMAGE: ${{ steps.image.outputs.image }}
@@ -398,3 +421,31 @@ jobs:
             echo "- Digest: \`${DIGEST}\`"
             echo "- Immutable reference: \`${IMAGE}@${DIGEST}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3.8.2
+      - name: Sign published image using GitHub OIDC
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          IMAGE_REF="${IMAGE}@${DIGEST}"
+
+          echo "Signing immutable image: ${IMAGE_REF}"
+          cosign sign --yes "${IMAGE_REF}"
+      - name: Verify image signature
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          IMAGE_REF="${IMAGE}@${DIGEST}"
+
+          cosign verify \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/novapay-ci.yml@refs/heads/main$" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${IMAGE_REF}"
+
+          echo "PASS: Image signature verified against the expected GitHub Actions identity."
