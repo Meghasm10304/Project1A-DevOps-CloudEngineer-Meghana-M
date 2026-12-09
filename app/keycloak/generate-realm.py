@@ -59,7 +59,7 @@ def main():
         encoding="utf-8"
     )
     try:
-        OUTPUT.chmod(0o600)
+        OUTPUT.chmod(0o644)
     except OSError:
         pass
 
