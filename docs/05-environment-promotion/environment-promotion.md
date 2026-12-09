@@ -11,7 +11,7 @@ This document defines how NovaPay application releases move through four environ
 
 The objective is to promote the same validated application artifact through each environment while applying environment-specific configuration, security controls, testing, and approvals.
 
-This document describes the target promotion process. The current GitHub Actions workflow does not yet perform automated environment deployments.
+This document describes the promotion strategy and its implementation boundaries. Four application environments have been deployed on the AWS K3s cluster. Environment deployment and image promotion are currently manual; the GitHub Actions workflow does not yet automate multi-environment promotion.
 
 ## 2. Promotion Principles
 
@@ -235,14 +235,14 @@ Application rollback does not automatically reverse database schema changes. Dat
 | OWASP ZAP API baseline and report gate | Implemented; High-risk findings block CI, while Informational, Low and Medium findings are report-only |
 | Security report artifact retention | Implemented; SBOM and Trivy/ZAP reports retained for 30 days |
 | Local Minikube Blue-Green demonstration | Implemented and tested |
-| Four independent deployment environments | Not implemented |
-| Automated artifact promotion | Not implemented |
+| Four AWS application environments | Implemented manually on K3s using separate namespaces, Deployments and Services |
+| Automated artifact promotion | Not implemented; image digest updates are manual |
 | Environment-specific GitHub approval gates | Not implemented |
-| Vault or cloud secrets-manager integration | Not implemented |
-| Automated production deployment | Not implemented |
+| Vault or cloud secrets-manager integration | Not implemented; Kubernetes Secrets are provisioned separately |
+| Automated production deployment | Not implemented; AWS workloads are managed manually |
 | Automated production rollback | Not implemented |
 
-The environment promotion workflow in this document is a proposed design. The existing project demonstrates CI validation and local Kubernetes Blue-Green behaviour, but does not claim that the four-environment promotion process is operational.
+The AWS implementation now provides four application environments: novapay-dev, novapay-staging, novapay-preprod and novapay-prod. Each has its own application Deployment, Service, ResourceQuota, LimitRange, ServiceAccount, namespace-scoped RBAC and environment ConfigMap. The environments use separate PostgreSQL databases and separate Spring Session Redis namespaces on shared data services. Immutable image digests are recorded in the Kubernetes manifests. Promotion between environments remains a manual process; automated CI/CD promotion, protected approvals, central secrets-manager integration and automated rollback are not implemented.
 
 ## 13. Acceptance Checklist
 
@@ -255,6 +255,9 @@ The environment promotion workflow in this document is a proposed design. The ex
 - [x] Test-data handling rules are documented.
 - [x] Promotion audit requirements are documented.
 - [x] Current implementation gaps are identified.
+- [x] Four AWS K3s application environments are deployed and represented by version-controlled manifests.
+- [x] Namespace-scoped deployment RBAC and environment resource controls are configured.
+- [x] Environment-specific database and Redis session configuration is implemented.
 - [ ] Automated multi-environment deployment is implemented.
 - [ ] Environment-specific approval gates are configured.
 - [ ] Central secrets-manager integration is implemented.

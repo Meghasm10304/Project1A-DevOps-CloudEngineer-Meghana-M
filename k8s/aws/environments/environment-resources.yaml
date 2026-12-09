@@ -1,0 +1,337 @@
+# Day 7: Environment-specific policies and deployment permissions.
+# Secrets are provisioned separately and must never be committed here.
+
+# ==================== DEV ====================
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: novapay-environment-quota
+  namespace: novapay-dev
+spec:
+  hard:
+    requests.cpu: 250m
+    requests.memory: 384Mi
+    limits.cpu: 750m
+    limits.memory: 768Mi
+    pods: "5"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: novapay-container-limits
+  namespace: novapay-dev
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 512Mi
+      max:
+        cpu: 750m
+        memory: 768Mi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: novapay-deployer
+  namespace: novapay-dev
+automountServiceAccountToken: false
+imagePullSecrets:
+  - name: ghcr-pull
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: novapay-deployer
+  namespace: novapay-dev
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: novapay-deployer
+  namespace: novapay-dev
+subjects:
+  - kind: ServiceAccount
+    name: novapay-deployer
+    namespace: novapay-dev
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: novapay-deployer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: novapay-environment-config
+  namespace: novapay-dev
+data:
+  APP_ENVIRONMENT: "dev"
+  REDIS_SESSION_NAMESPACE: "novapay:dev:sessions"
+
+---
+# ==================== STAGING ====================
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: novapay-environment-quota
+  namespace: novapay-staging
+spec:
+  hard:
+    requests.cpu: 250m
+    requests.memory: 384Mi
+    limits.cpu: 750m
+    limits.memory: 768Mi
+    pods: "5"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: novapay-container-limits
+  namespace: novapay-staging
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 512Mi
+      max:
+        cpu: 750m
+        memory: 768Mi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: novapay-deployer
+  namespace: novapay-staging
+automountServiceAccountToken: false
+imagePullSecrets:
+  - name: ghcr-pull
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: novapay-deployer
+  namespace: novapay-staging
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: novapay-deployer
+  namespace: novapay-staging
+subjects:
+  - kind: ServiceAccount
+    name: novapay-deployer
+    namespace: novapay-staging
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: novapay-deployer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: novapay-environment-config
+  namespace: novapay-staging
+data:
+  APP_ENVIRONMENT: "staging"
+  REDIS_SESSION_NAMESPACE: "novapay:staging:sessions"
+
+---
+# ==================== PRE-PRODUCTION ====================
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: novapay-environment-quota
+  namespace: novapay-preprod
+spec:
+  hard:
+    requests.cpu: 250m
+    requests.memory: 384Mi
+    limits.cpu: 750m
+    limits.memory: 768Mi
+    pods: "5"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: novapay-container-limits
+  namespace: novapay-preprod
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 512Mi
+      max:
+        cpu: 750m
+        memory: 768Mi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: novapay-deployer
+  namespace: novapay-preprod
+automountServiceAccountToken: false
+imagePullSecrets:
+  - name: ghcr-pull
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: novapay-deployer
+  namespace: novapay-preprod
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: novapay-deployer
+  namespace: novapay-preprod
+subjects:
+  - kind: ServiceAccount
+    name: novapay-deployer
+    namespace: novapay-preprod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: novapay-deployer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: novapay-environment-config
+  namespace: novapay-preprod
+data:
+  APP_ENVIRONMENT: "preprod"
+  REDIS_SESSION_NAMESPACE: "novapay:preprod:sessions"
+
+---
+# ==================== PRODUCTION ====================
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: novapay-environment-quota
+  namespace: novapay-prod
+spec:
+  hard:
+    requests.cpu: 250m
+    requests.memory: 384Mi
+    limits.cpu: 750m
+    limits.memory: 768Mi
+    pods: "5"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: novapay-container-limits
+  namespace: novapay-prod
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      default:
+        cpu: 500m
+        memory: 512Mi
+      max:
+        cpu: 750m
+        memory: 768Mi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: novapay-deployer
+  namespace: novapay-prod
+automountServiceAccountToken: false
+imagePullSecrets:
+  - name: ghcr-pull
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: novapay-deployer
+  namespace: novapay-prod
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: v1
+kind: RoleBinding
+metadata:
+  name: novapay-deployer
+  namespace: novapay-prod
+subjects:
+  - kind: ServiceAccount
+    name: novapay-deployer
+    namespace: novapay-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: novapay-deployer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: novapay-environment-config
+  namespace: novapay-prod
+data:
+  APP_ENVIRONMENT: "prod"
+  REDIS_SESSION_NAMESPACE: "novapay:prod:sessions"

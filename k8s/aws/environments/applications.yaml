@@ -1,0 +1,517 @@
+# Day 7: NovaPay application workloads for each environment.
+# Prerequisites:
+# - Namespaces and environment resources are created.
+# - ghcr-pull image pull secret exists in each namespace.
+# - novapay-database-credentials and novapay-redis-auth exist in each namespace.
+# - Shared PostgreSQL and Redis services are running in novapay-data.
+
+# ==================== DEV ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novapay-api
+  namespace: novapay-dev
+  labels:
+    app: novapay-api
+    novapay.io/environment: dev
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: novapay-api
+  template:
+    metadata:
+      labels:
+        app: novapay-api
+        novapay.io/environment: dev
+    spec:
+      serviceAccountName: novapay-deployer
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: payments-api
+          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:6820ffcdf7043f1eae1fc005526cf09a9a1275fd888a2d726d3bca4973b26868
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_URL
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: novapay-redis.novapay-data.svc.cluster.local
+            - name: REDIS_PORT
+              value: "6379"
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-redis-auth
+                  key: REDIS_PASSWORD
+            - name: APP_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: APP_ENVIRONMENT
+            - name: REDIS_SESSION_NAMESPACE
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: REDIS_SESSION_NAMESPACE
+            - name: SPRING_SESSION_DATA_REDIS_NAMESPACE
+              value: "novapay:dev:sessions"
+            - name: SESSION_COOKIE_SECURE
+              value: "false"
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 101
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: novapay-api
+  namespace: novapay-dev
+spec:
+  type: ClusterIP
+  selector:
+    app: novapay-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+---
+# ==================== STAGING ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novapay-api
+  namespace: novapay-staging
+  labels:
+    app: novapay-api
+    novapay.io/environment: staging
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: novapay-api
+  template:
+    metadata:
+      labels:
+        app: novapay-api
+        novapay.io/environment: staging
+    spec:
+      serviceAccountName: novapay-deployer
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: payments-api
+          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_URL
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: novapay-redis.novapay-data.svc.cluster.local
+            - name: REDIS_PORT
+              value: "6379"
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-redis-auth
+                  key: REDIS_PASSWORD
+            - name: APP_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: APP_ENVIRONMENT
+            - name: REDIS_SESSION_NAMESPACE
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: REDIS_SESSION_NAMESPACE
+            - name: SPRING_SESSION_DATA_REDIS_NAMESPACE
+              value: "novapay:staging:sessions"
+            - name: SESSION_COOKIE_SECURE
+              value: "false"
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 101
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: novapay-api
+  namespace: novapay-staging
+spec:
+  type: ClusterIP
+  selector:
+    app: novapay-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+---
+# ==================== PRE-PRODUCTION ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novapay-api
+  namespace: novapay-preprod
+  labels:
+    app: novapay-api
+    novapay.io/environment: preprod
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: novapay-api
+  template:
+    metadata:
+      labels:
+        app: novapay-api
+        novapay.io/environment: preprod
+    spec:
+      serviceAccountName: novapay-deployer
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: payments-api
+          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_URL
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: novapay-redis.novapay-data.svc.cluster.local
+            - name: REDIS_PORT
+              value: "6379"
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-redis-auth
+                  key: REDIS_PASSWORD
+            - name: APP_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: APP_ENVIRONMENT
+            - name: REDIS_SESSION_NAMESPACE
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: REDIS_SESSION_NAMESPACE
+            - name: SPRING_SESSION_DATA_REDIS_NAMESPACE
+              value: "novapay:preprod:sessions"
+            - name: SESSION_COOKIE_SECURE
+              value: "false"
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 101
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: novapay-api
+  namespace: novapay-preprod
+spec:
+  type: ClusterIP
+  selector:
+    app: novapay-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+---
+# ==================== PRODUCTION ====================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novapay-api
+  namespace: novapay-prod
+  labels:
+    app: novapay-api
+    novapay.io/environment: prod
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: novapay-api
+  template:
+    metadata:
+      labels:
+        app: novapay-api
+        novapay.io/environment: prod
+    spec:
+      serviceAccountName: novapay-deployer
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: payments-api
+          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_URL
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: novapay-redis.novapay-data.svc.cluster.local
+            - name: REDIS_PORT
+              value: "6379"
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-redis-auth
+                  key: REDIS_PASSWORD
+            - name: APP_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: APP_ENVIRONMENT
+            - name: REDIS_SESSION_NAMESPACE
+              valueFrom:
+                configMapKeyRef:
+                  name: novapay-environment-config
+                  key: REDIS_SESSION_NAMESPACE
+            - name: SPRING_SESSION_DATA_REDIS_NAMESPACE
+              value: "novapay:prod:sessions"
+            - name: SESSION_COOKIE_SECURE
+              value: "false"
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 750m
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 101
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: novapay-api
+  namespace: novapay-prod
+spec:
+  type: ClusterIP
+  selector:
+    app: novapay-api
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

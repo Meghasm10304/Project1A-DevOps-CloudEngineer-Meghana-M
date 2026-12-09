@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: novapay-dev
+  labels:
+    app.kubernetes.io/part-of: novapay
+    novapay.io/environment: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: novapay-staging
+  labels:
+    app.kubernetes.io/part-of: novapay
+    novapay.io/environment: staging
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: novapay-preprod
+  labels:
+    app.kubernetes.io/part-of: novapay
+    novapay.io/environment: preprod
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: novapay-prod
+  labels:
+    app.kubernetes.io/part-of: novapay
+    novapay.io/environment: prod
