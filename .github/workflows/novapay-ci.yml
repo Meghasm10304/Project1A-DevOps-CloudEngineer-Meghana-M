@@ -351,7 +351,6 @@ jobs:
       contents: read
       packages: write
       id-token: write
-      attestations: write
 
     steps:
       - name: Checkout source code
@@ -388,27 +387,6 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Generate build provenance attestation
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-name: ${{ steps.image.outputs.image }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
-
-      - name: Verify build provenance attestation
-        env:
-          GH_TOKEN: ${{ github.token }}
-          IMAGE: ${{ steps.image.outputs.image }}
-          DIGEST: ${{ steps.build.outputs.digest }}
-        run: |
-          set -euo pipefail
-
-          gh attestation verify \
-            "oci://${IMAGE}@${DIGEST}" \
-            --owner "${GITHUB_REPOSITORY_OWNER}"
-
-          echo "PASS: Build provenance attestation verified."
 
       - name: Record published image and immutable digest
         env:
@@ -447,5 +425,66 @@ jobs:
             --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/novapay-ci.yml@refs/heads/main$" \
             --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
             "${IMAGE_REF}"
-
           echo "PASS: Image signature verified against the expected GitHub Actions identity."
+      - name: Generate and sign SLSA provenance with Cosign
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          IMAGE_REF="${IMAGE}@${DIGEST}"
+
+          cat > provenance.json <<EOF
+          {
+            "buildDefinition": {
+              "buildType": "https://github.com/Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M/.github/workflows/novapay-ci.yml",
+              "externalParameters": {
+                "workflow": {
+                  "ref": "${GITHUB_REF}",
+                  "repository": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}",
+                  "path": ".github/workflows/novapay-ci.yml"
+                }
+              },
+              "internalParameters": {},
+              "resolvedDependencies": [
+                {
+                  "uri": "git+${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}@${GITHUB_SHA}",
+                  "digest": {
+                    "gitCommit": "${GITHUB_SHA}"
+                  }
+                }
+              ]
+            },
+            "runDetails": {
+              "builder": {
+                "id": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/.github/workflows/novapay-ci.yml@${GITHUB_REF}"
+              },
+              "metadata": {
+                "invocationId": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}"
+              }
+            }
+          }
+          EOF
+
+          cosign attest --yes \
+            --type slsaprovenance1 \
+            --predicate provenance.json \
+            "${IMAGE_REF}"
+
+      - name: Verify Cosign provenance attestation
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+
+          IMAGE_REF="${IMAGE}@${DIGEST}"
+
+          cosign verify-attestation \
+            --type slsaprovenance1 \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/.github/workflows/novapay-ci.yml@refs/heads/main$" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "${IMAGE_REF}"
+
+          echo "PASS: Cosign provenance attestation verified."
