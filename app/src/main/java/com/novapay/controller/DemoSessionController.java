@@ -1,8 +1,9 @@
-
 package com.novapay.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,8 +25,18 @@ public class DemoSessionController {
     private static final String SESSION_ID = "demoSessionId";
     private static final String CREATED_AT = "createdAt";
 
+    @GetMapping("/csrf")
+    public Map<String, String> getCsrfToken(CsrfToken csrfToken) {
+        return Map.of(
+                "token", csrfToken.getToken(),
+                "headerName", csrfToken.getHeaderName()
+        );
+    }
+
     @PostMapping
-    public ResponseEntity<Map<String, String>> createSession(HttpSession session) {
+    public ResponseEntity<Map<String, String>> createSession(
+            HttpSession session) {
+
         String demoId = UUID.randomUUID().toString();
         String createdAt = Instant.now().toString();
 
@@ -41,7 +52,7 @@ public class DemoSessionController {
 
     @GetMapping
     public ResponseEntity<Map<String, String>> getSession(
-            jakarta.servlet.http.HttpServletRequest request) {
+            HttpServletRequest request) {
 
         HttpSession session = request.getSession(false);
 
@@ -58,7 +69,7 @@ public class DemoSessionController {
 
     @DeleteMapping
     public ResponseEntity<Void> invalidateSession(
-            jakarta.servlet.http.HttpServletRequest request) {
+            HttpServletRequest request) {
 
         HttpSession session = request.getSession(false);
 

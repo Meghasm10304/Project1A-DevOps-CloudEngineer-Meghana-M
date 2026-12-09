@@ -84,4 +84,12 @@ class DemoSessionControllerTest {
         mockMvc.perform(post(BASE))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void getCsrfToken_returnsTokenAndHeaderName() throws Exception {
+        mockMvc.perform(get(BASE + "/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.headerName").value("X-CSRF-TOKEN"));
+    }
 }
