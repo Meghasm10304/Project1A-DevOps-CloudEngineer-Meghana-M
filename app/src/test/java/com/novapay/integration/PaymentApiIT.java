@@ -262,7 +262,7 @@ class PaymentApiIT {
 
     @Test
     void oldAndNewApplicationVersions_canWriteFailureReasonColumns() {
-        UUID id = UUID.randomUUID();
+        UUID legacyId = UUID.randomUUID();
 
         // Simulate an older application inserting into failure_reason.
         jdbcTemplate.update("""
@@ -276,32 +276,41 @@ class PaymentApiIT {
                     'USD', 'FAILED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
                     0, ?
                 )
-                """, id, "Legacy application failure");
+                """, legacyId, "Legacy application failure");
 
-        assertFailureColumnsMatch(id, "Legacy application failure");
+        assertFailureColumnsMatch(legacyId, "Legacy application failure");
 
         // Simulate an older application updating failure_reason.
         jdbcTemplate.update(
                 "UPDATE payments SET failure_reason = ? WHERE id = ?",
-                "Updated by legacy application", id);
+                "Updated by legacy application", legacyId);
 
-        assertFailureColumnsMatch(id, "Updated by legacy application");
+        assertFailureColumnsMatch(legacyId, "Updated by legacy application");
+
+        // Simulate a newer application inserting directly into failure_details.
+        UUID modernId = UUID.randomUUID();
+
+        jdbcTemplate.update("""
+                INSERT INTO payments (
+                    id, sender_account, receiver_account, amount,
+                    currency, status, created_at, updated_at,
+                    version, failure_details
+                )
+                VALUES (
+                    ?, 'ACC100001', 'ACC200002', 10.00,
+                    'USD', 'FAILED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+                    0, ?
+                )
+                """, modernId, "Modern application failure");
+
+        assertFailureColumnsMatch(modernId, "Modern application failure");
 
         // Simulate a newer application updating failure_details.
         jdbcTemplate.update(
                 "UPDATE payments SET failure_details = ? WHERE id = ?",
-                "Updated by modern application", id);
+                "Updated by modern application", modernId);
 
-        assertFailureColumnsMatch(id, "Updated by modern application");
-    }
-
-    private void assertFailureColumnsMatch(UUID id, String expected) {
-        var columns = jdbcTemplate.queryForMap(
-                "SELECT failure_reason, failure_details FROM payments WHERE id = ?",
-                id);
-
-        assertThat(columns.get("failure_reason")).isEqualTo(expected);
-        assertThat(columns.get("failure_details")).isEqualTo(expected);
+        assertFailureColumnsMatch(modernId, "Updated by modern application");
     }
 
     @Test
@@ -336,6 +345,15 @@ class PaymentApiIT {
 
         // The rejected statement must leave the previously consistent row unchanged.
         assertFailureColumnsMatch(id, null);
+    }
+
+    private void assertFailureColumnsMatch(UUID id, String expected) {
+        var columns = jdbcTemplate.queryForMap(
+                "SELECT failure_reason, failure_details FROM payments WHERE id = ?",
+                id);
+
+        assertThat(columns.get("failure_reason")).isEqualTo(expected);
+        assertThat(columns.get("failure_details")).isEqualTo(expected);
     }
 
     // ---------- payment lifecycle ----------
