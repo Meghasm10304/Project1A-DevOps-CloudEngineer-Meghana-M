@@ -134,16 +134,17 @@ jobs:
           curl -fsS -X POST http://localhost:8080/api/v1/payments \
             -H 'Content-Type: application/json' \
             -d '{"senderAccount":"ACC100001","receiverAccount":"ACC200002","amount":10.50,"currency":"USD"}'
+
       # Stage 6: OWASP ZAP API DAST baseline against the disposable CI stack.
       - name: OWASP ZAP API scan (baseline)
         id: zap-api
         continue-on-error: true
         run: |
-          mkdir -p app/zap-reports
-          chmod 777 app/zap-reports
+          mkdir -p zap-reports
+          chmod 777 zap-reports
 
           docker run --rm --network host \
-            -v "$PWD/app/zap-reports:/zap/wrk/:rw" \
+            -v "$PWD/zap-reports:/zap/wrk/:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-api-scan.py \
               -t http://127.0.0.1:8080/v3/api-docs \
@@ -152,8 +153,8 @@ jobs:
               -r /zap/wrk/novapay-zap-report.html \
               -I
 
-          test -s app/zap-reports/novapay-zap-report.json
-          test -s app/zap-reports/novapay-zap-report.html
+          test -s zap-reports/novapay-zap-report.json
+          test -s zap-reports/novapay-zap-report.html
 
           echo "PASS: ZAP JSON and HTML reports generated."
       - name: Verify image tag and revision
