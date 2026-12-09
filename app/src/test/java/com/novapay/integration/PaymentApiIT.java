@@ -10,6 +10,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.context.support.WithAnonymousUser;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -22,6 +26,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import jakarta.servlet.http.Cookie;
 import java.net.URI;
@@ -32,12 +37,15 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -69,6 +77,8 @@ class PaymentApiIT {
     static PostgreSQLContainer postgres =
         new PostgreSQLContainer("postgres:16-alpine");
 
+        // Lifecycle is managed automatically by the Testcontainers JUnit extension.
+    @SuppressWarnings("resource")
     @Container
     static GenericContainer<?> redis = new GenericContainer<>(
             DockerImageName.parse("redis:7-alpine"))
@@ -90,22 +100,50 @@ class PaymentApiIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    // Test-only decoder: no live Keycloak dependency in integration tests.
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
     @BeforeEach
     void cleanDatabase() {
         paymentRepository.deleteAll();
+
+        when(jwtDecoder.decode(anyString())).thenReturn(
+                Jwt.withTokenValue("integration-test-token")
+                        .header("alg", "none")
+                        .claim("sub", "integration-test")
+                        .build()
+        );
     }
 
     private String createPayment(String sender, String receiver, String amount, String currency) throws Exception {
         String body = """
                 {"senderAccount":"%s","receiverAccount":"%s","amount":%s,"currency":"%s"}
                 """.formatted(sender, receiver, amount, currency);
-        MvcResult result = mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body))
+        MvcResult result = mockMvc.perform(
+        post(BASE)
+                .with(authenticatedJwt())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.paymentId");
     }
 
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor authenticatedJwt() {
+        return jwt().jwt(token -> token
+                .subject("integration-test-user")
+                .claim("preferred_username", "integration-test"));
+    }
+
     // ---------- operations ----------
+
+    @Test
+    @WithAnonymousUser
+    void paymentEndpoints_rejectRequestsWithoutAuthentication() throws Exception {
+        mockMvc.perform(get(BASE))
+                .andExpect(status().isUnauthorized());
+    }
 
     @Test
     void health_reportsUpIncludingDatabase() throws Exception {
@@ -121,7 +159,7 @@ class PaymentApiIT {
     @Test
     void redisBackedSession_createRetrieveAndInvalidate() throws Exception {
         // Create a session and capture the session cookie issued by Spring Session.
-        MvcResult createResult = mockMvc.perform(post("/api/v1/demo-session"))
+        MvcResult createResult = mockMvc.perform(post("/api/v1/demo-session").with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId").isNotEmpty())
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
@@ -140,7 +178,7 @@ class PaymentApiIT {
                 .andExpect(jsonPath("$.message").value("Demo session retrieved"));
 
         // Invalidate the Redis-backed session.
-        mockMvc.perform(delete("/api/v1/demo-session").cookie(sessionCookie))
+        mockMvc.perform(delete("/api/v1/demo-session").cookie(sessionCookie).with(csrf()))
                 .andExpect(status().isNoContent());
 
         // The invalidated session must no longer be available.
@@ -161,6 +199,7 @@ class PaymentApiIT {
         for (String path : paths) {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("http://localhost:" + port + path))
+                    .header("Authorization", "Bearer integration-test-token")
                     .GET()
                     .build();
 
@@ -214,7 +253,10 @@ class PaymentApiIT {
                 .andExpect(jsonPath("$['paths']['/api/v1/payments']['get']").exists())
                 .andExpect(jsonPath("$['paths']['/api/v1/payments/{paymentId}']['get']").exists())
                 .andExpect(jsonPath("$['paths']['/api/v1/payments/{paymentId}/status']['get']").exists())
-                .andExpect(jsonPath("$['paths']['/api/v1/payments/{paymentId}/status']['patch']").exists());
+                .andExpect(jsonPath("$['paths']['/api/v1/payments/{paymentId}/status']['patch']").exists())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"))
+                .andExpect(jsonPath("$.paths['/api/v1/payments'].post.security[0].bearerAuth").exists());
     }
 
     @Test
@@ -306,29 +348,29 @@ class PaymentApiIT {
         assertThat(stored.getAmount()).isEqualByComparingTo("250.75");
         assertThat(stored.getCreatedAt()).isNotNull();
 
-        mockMvc.perform(get(BASE + "/" + id))
+        mockMvc.perform(get(BASE + "/" + id).with(authenticatedJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentId").value(id))
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.amount").value(250.75))
                 .andExpect(jsonPath("$.currency").value("USD"));
 
-        mockMvc.perform(get(BASE + "/" + id + "/status"))
+        mockMvc.perform(get(BASE + "/" + id + "/status").with(authenticatedJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING"));
 
-        mockMvc.perform(patch(BASE + "/" + id + "/status")
+        mockMvc.perform(patch(BASE + "/" + id + "/status").with(authenticatedJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"COMPLETED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-        mockMvc.perform(get(BASE + "/" + id + "/status"))
+        mockMvc.perform(get(BASE + "/" + id + "/status").with(authenticatedJwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
         // terminal state cannot change again
-        mockMvc.perform(patch(BASE + "/" + id + "/status")
+        mockMvc.perform(patch(BASE + "/" + id + "/status").with(authenticatedJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"FAILED\",\"failureReason\":\"too late\"}"))
                 .andExpect(status().isConflict())
@@ -339,14 +381,14 @@ class PaymentApiIT {
     void failedPayment_storesFailureReason() throws Exception {
         String id = createPayment("ACC100001", "ACC200002", "10", "EUR");
 
-        mockMvc.perform(patch(BASE + "/" + id + "/status")
+        mockMvc.perform(patch(BASE + "/" + id + "/status").with(authenticatedJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"FAILED\",\"failureReason\":\"Insufficient funds (simulated)\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.failureReason").value("Insufficient funds (simulated)"));
 
-        mockMvc.perform(get(BASE + "/" + id))
+        mockMvc.perform(get(BASE + "/" + id).with(authenticatedJwt()))
                 .andExpect(jsonPath("$.failureReason").value("Insufficient funds (simulated)"));
 
         var columns = jdbcTemplate.queryForMap(
@@ -367,12 +409,12 @@ class PaymentApiIT {
         createPayment("ACC100001", "ACC200002", "2.00", "USD");
         String third = createPayment("ACC100001", "ACC200002", "3.00", "USD");
 
-        mockMvc.perform(patch(BASE + "/" + first + "/status")
+        mockMvc.perform(patch(BASE + "/" + first + "/status").with(authenticatedJwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"COMPLETED\"}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get(BASE).param("page", "0").param("size", "2"))
+        mockMvc.perform(get(BASE).with(authenticatedJwt()).param("page", "0").param("size", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].paymentId").value(third))
@@ -381,18 +423,18 @@ class PaymentApiIT {
                 .andExpect(jsonPath("$.first").value(true))
                 .andExpect(jsonPath("$.last").value(false));
 
-        mockMvc.perform(get(BASE).param("page", "1").param("size", "2"))
+        mockMvc.perform(get(BASE).with(authenticatedJwt()).param("page", "1").param("size", "2"))
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.last").value(true));
 
-        mockMvc.perform(get(BASE).param("status", "COMPLETED"))
+        mockMvc.perform(get(BASE).with(authenticatedJwt()).param("status", "COMPLETED"))
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].paymentId").value(first));
 
-        mockMvc.perform(get(BASE).param("status", "PENDING"))
+        mockMvc.perform(get(BASE).with(authenticatedJwt()).param("status", "PENDING"))
                 .andExpect(jsonPath("$.totalElements").value(2));
 
-        mockMvc.perform(get(BASE).param("status", "FAILED"))
+        mockMvc.perform(get(BASE).with(authenticatedJwt()).param("status", "FAILED"))
                 .andExpect(jsonPath("$.totalElements").value(0))
                 .andExpect(jsonPath("$.content", hasSize(0)));
     }
@@ -402,7 +444,7 @@ class PaymentApiIT {
     @Test
     void unknownPayment_returns404InCommonErrorFormat() throws Exception {
         UUID unknown = UUID.randomUUID();
-        mockMvc.perform(get(BASE + "/" + unknown))
+        mockMvc.perform(get(BASE + "/" + unknown).with(authenticatedJwt()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Not Found"))
@@ -411,7 +453,7 @@ class PaymentApiIT {
 
     @Test
     void invalidRequest_returns400WithViolationsAndNothingIsStored() throws Exception {
-        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post(BASE).with(authenticatedJwt()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"senderAccount\":\"ACC100001\",\"receiverAccount\":\"ACC200002\","
                                 + "\"amount\":-10,\"currency\":\"USD\"}"))
                 .andExpect(status().isBadRequest())
@@ -422,7 +464,7 @@ class PaymentApiIT {
 
     @Test
     void sameSenderAndReceiver_returns400() throws Exception {
-        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post(BASE).with(authenticatedJwt()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"senderAccount\":\"ACC100001\",\"receiverAccount\":\"ACC100001\","
                                 + "\"amount\":10,\"currency\":\"USD\"}"))
                 .andExpect(status().isBadRequest())
@@ -431,7 +473,7 @@ class PaymentApiIT {
 
     @Test
     void unsupportedCurrencyCode_returns400() throws Exception {
-        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post(BASE).with(authenticatedJwt()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"senderAccount\":\"ACC100001\",\"receiverAccount\":\"ACC200002\","
                                 + "\"amount\":10,\"currency\":\"ZZZ\"}"))
                 .andExpect(status().isBadRequest())

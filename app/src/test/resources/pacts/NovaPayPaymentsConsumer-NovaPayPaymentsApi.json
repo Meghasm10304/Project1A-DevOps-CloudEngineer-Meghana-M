@@ -30,6 +30,9 @@
           "encoded": false
         },
         "headers": {
+          "Authorization": [
+            "Bearer test-token"
+          ],
           "Content-Type": [
             "application/json"
           ]

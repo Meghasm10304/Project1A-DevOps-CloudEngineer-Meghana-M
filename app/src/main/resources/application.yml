@@ -3,6 +3,14 @@
 spring:
   application:
     name: novapay-payments-api
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://127.0.0.1:8180/realms/novapay}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/novapay/protocol/openid-connect/certs}
+          audiences:
+            - ${KEYCLOAK_API_AUDIENCE:novapay-api}
 
   data:
     redis:

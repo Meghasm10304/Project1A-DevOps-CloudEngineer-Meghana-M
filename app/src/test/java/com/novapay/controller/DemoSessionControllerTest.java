@@ -5,6 +5,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import com.novapay.config.SecurityConfig;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.not;
@@ -12,10 +17,12 @@ import static org.hamcrest.Matchers.blankOrNullString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DemoSessionController.class)
+@Import(SecurityConfig.class)
 class DemoSessionControllerTest {
 
     private static final String BASE = "/api/v1/demo-session";
@@ -23,9 +30,12 @@ class DemoSessionControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
     @Test
     void createSession_returnsSessionDetails() throws Exception {
-        mockMvc.perform(post(BASE))
+        mockMvc.perform(post(BASE).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId").isNotEmpty())
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
@@ -56,7 +66,7 @@ class DemoSessionControllerTest {
         session.setAttribute("demoSessionId", "demo-123");
         session.setAttribute("createdAt", "2026-12-08T10:00:00Z");
 
-        mockMvc.perform(delete(BASE).session(session))
+        mockMvc.perform(delete(BASE).session(session).with(csrf()))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get(BASE).session(session))
@@ -65,7 +75,7 @@ class DemoSessionControllerTest {
 
     @Test
     void createSession_generatesDifferentIdsForDifferentSessions() throws Exception {
-        mockMvc.perform(post(BASE))
+        mockMvc.perform(post(BASE).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sessionId", not(blankOrNullString())));
     }

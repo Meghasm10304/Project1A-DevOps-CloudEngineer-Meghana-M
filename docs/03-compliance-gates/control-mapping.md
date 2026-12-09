@@ -65,9 +65,13 @@ This fictional project does not establish PCI DSS applicability or compliance.
 - JSON Schema validation of generated evidence.
 - OPA policy unit tests.
 
+### Implemented and validated in CI
+
+- Cosign image signing and signature verification passed in GitHub Actions Run #45.
+- SLSA provenance signing and verification passed in GitHub Actions Run #45.
+
 ### Not yet implemented
 
-- Cosign image-signature verification.
 - Independent production deployment approval enforcement.
 - Formal policy-exception request and approval workflow.
 - Scheduled exception-expiry notifications and archival; expired entries are rejected during registry validation.

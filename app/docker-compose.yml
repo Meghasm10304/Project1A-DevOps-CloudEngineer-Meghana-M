@@ -31,6 +31,20 @@ services:
       retries: 10
     restart: unless-stopped
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3.3
+    command: ["start-dev", "--import-realm", "--health-enabled=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?KC_BOOTSTRAP_ADMIN_PASSWORD must be set}
+      KC_HOSTNAME: http://127.0.0.1:8180
+    volumes:
+      - ./keycloak-runtime:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:8180:8080"
+      - "127.0.0.1:9000:9000"
+    restart: unless-stopped
+
   app:
     build:
       context: .
@@ -54,6 +68,9 @@ services:
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:-local}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+      KEYCLOAK_ISSUER_URI: http://127.0.0.1:8180/realms/novapay
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/novapay/protocol/openid-connect/certs
+      KEYCLOAK_API_AUDIENCE: novapay-api
     ports:
       - "${APP_PORT:-8080}:8080"
     stop_grace_period: 40s

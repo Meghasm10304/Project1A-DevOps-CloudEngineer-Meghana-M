@@ -9,6 +9,7 @@ import com.novapay.entity.PaymentStatus;
 import com.novapay.service.PaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -34,6 +35,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1/payments")
 @Validated
 @Tag(name = "Payments", description = "Simulated payments - no real money is moved")
+@SecurityRequirement(name = "bearerAuth")
 public class PaymentController {
 
     private final PaymentService paymentService;

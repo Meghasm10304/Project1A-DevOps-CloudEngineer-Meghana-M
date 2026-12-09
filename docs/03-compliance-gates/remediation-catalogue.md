@@ -298,8 +298,10 @@ Example:
 
 Do not use a mutable tag alone for production deployment.
 
-Digest pinning does not verify an image signature. Cosign verification is
-not implemented in the current project.
+Digest pinning does not itself verify an image signature. The CI pipeline
+signs images with Cosign and verifies their signatures (validated in GitHub
+Actions Run #45). Kubernetes admission enforcement of those signatures is not
+yet implemented.
 
 ## 7. Pod security
 
@@ -494,5 +496,6 @@ A failed security gate must not be bypassed by simply suppressing its output.
 - A formal request and independent approval workflow is not implemented.
   Expired exceptions are rejected during registry validation, but scheduled
   expiry notifications and archival are not implemented.
-- Cosign signature verification and production deployment approval are not
+- Cosign image signing and signature verification are implemented in CI;
+  Kubernetes admission enforcement and production deployment approval are not
   yet implemented.

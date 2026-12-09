@@ -39,7 +39,6 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
-
       - name: Set up Java 21
         uses: actions/setup-java@v6
         with:
@@ -47,17 +46,14 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: app/pom.xml
-
       - name: Build and run tests
         run: mvn -B -ntp -U clean verify
-
       - name: Generate dependency SBOM with CycloneDX
         run: |
           mvn -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
             -DoutputFormat=json \
             -DoutputName=novapay-dependencies \
             -DincludeTestScope=false
-
       - name: Upload test reports and SonarQube inputs
         if: always()
         uses: actions/upload-artifact@v7
@@ -70,13 +66,11 @@ jobs:
             app/target/failsafe-reports
             app/target/site/jacoco
           if-no-files-found: ignore
-
       - name: Upload application JAR
         uses: actions/upload-artifact@v7
         with:
           name: novapay-jar
           path: app/target/novapay.jar
-
       - name: Upload dependency SBOM
         if: always()
         uses: actions/upload-artifact@v7
@@ -85,7 +79,6 @@ jobs:
           path: app/target/novapay-dependencies.json
           if-no-files-found: warn
           retention-days: 90
-
       - name: Enforce dependency licence policy
         working-directory: ${{ github.workspace }}
         run: |
@@ -103,10 +96,8 @@ jobs:
         working-directory: app
 
     steps:
-
       - name: Checkout source code
         uses: actions/checkout@v7
-
       - name: Configure Java 21
         uses: actions/setup-java@v6
         with:
@@ -114,26 +105,87 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: app/pom.xml
-
       - name: Prepare environment
         run: cp .env.example .env
-
+      - name: Generate Keycloak realm with CI client secret
+        env:
+          NOVAPAY_DAST_CLIENT_SECRET: ${{ secrets.NOVAPAY_DAST_CLIENT_SECRET }}
+        shell: bash
+        run: |
+          if [ -z "$NOVAPAY_DAST_CLIENT_SECRET" ]; then
+            echo "ERROR: Configure the NOVAPAY_DAST_CLIENT_SECRET Actions secret."
+            exit 1
+          fi
+          python keycloak/generate-realm.py
+      - name: Generate ephemeral CI Keycloak admin password
+        shell: bash
+        run: |
+          password="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          echo "KC_BOOTSTRAP_ADMIN_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Start application and PostgreSQL
         env:
           GIT_SHA: ${{ github.sha }}
           IMAGE_TAG: ${{ github.sha }}
-        run: docker compose up -d --build --wait --wait-timeout 180
-
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180
+      - name: Wait for Keycloak readiness
+        shell: bash
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:9000/health/ready >/dev/null; then
+              echo "PASS: Keycloak is ready."
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose logs --no-color keycloak
+          echo "ERROR: Keycloak did not become ready."
+          exit 1
       - name: Verify application health
         run: |
           curl -fsS http://localhost:8080/actuator/health/readiness
           curl -fsS http://localhost:8080/actuator/info
-
-      - name: Test payment API
+      - name: Test authenticated payment API
+        env:
+          NOVAPAY_DAST_CLIENT_SECRET: ${{ secrets.NOVAPAY_DAST_CLIENT_SECRET }}
+        shell: bash
         run: |
-          curl -fsS -X POST http://localhost:8080/api/v1/payments \
-            -H 'Content-Type: application/json' \
-            -d '{"senderAccount":"ACC100001","receiverAccount":"ACC200002","amount":10.50,"currency":"USD"}'
+          set +x
+          trap 'unset TOKEN' EXIT
+
+          TOKEN="$(
+            curl --fail --silent --show-error \
+              --user "novapay-dast:${NOVAPAY_DAST_CLIENT_SECRET}" \
+              --data-urlencode 'grant_type=client_credentials' \
+              http://127.0.0.1:8180/realms/novapay/protocol/openid-connect/token \
+              | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
+          )"
+
+          if [ -z "$TOKEN" ]; then
+            echo "ERROR: Keycloak did not return an access token."
+            exit 1
+          fi
+
+          STATUS="$(
+            curl --silent --show-error \
+              -o /tmp/novapay-payment-response.json \
+              -w '%{http_code}' \
+              -X POST http://localhost:8080/api/v1/payments \
+              -H "Authorization: Bearer ${TOKEN}" \
+              -H 'Content-Type: application/json' \
+              -d '{"senderAccount":"ACC100001","receiverAccount":"ACC200002","amount":10.50,"currency":"USD"}'
+          )"
+
+          unset TOKEN
+
+          if [ "$STATUS" != "201" ]; then
+            echo "ERROR: Authenticated payment request returned HTTP $STATUS."
+            cat /tmp/novapay-payment-response.json
+            exit 1
+          fi
+
+          echo "PASS: Keycloak JWT authenticated the payment API request (HTTP 201)."
 
       # Stage 6: OWASP ZAP API DAST baseline against the disposable CI stack.
       - name: OWASP ZAP API scan (baseline)
@@ -156,7 +208,55 @@ jobs:
           test -s zap-reports/novapay-zap-report.json
           test -s zap-reports/novapay-zap-report.html
 
-          echo "PASS: ZAP JSON and HTML reports generated."
+          echo "PASS: Unauthenticated ZAP JSON and HTML reports generated."
+      - name: OWASP ZAP API scan (authenticated)
+        id: zap-api-authenticated
+        continue-on-error: true
+        env:
+          NOVAPAY_DAST_CLIENT_SECRET: ${{ secrets.NOVAPAY_DAST_CLIENT_SECRET }}
+        shell: bash
+        run: |
+          set +x
+          trap 'unset TOKEN ZAP_AUTH_HEADER_VALUE' EXIT
+          mkdir -p zap-reports
+          chmod 777 zap-reports
+
+          TOKEN="$(
+            curl --fail --silent --show-error \
+              --user "novapay-dast:${NOVAPAY_DAST_CLIENT_SECRET}" \
+              --data-urlencode 'grant_type=client_credentials' \
+              http://127.0.0.1:8180/realms/novapay/protocol/openid-connect/token \
+              | python -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
+          )"
+
+          if [ -z "$TOKEN" ]; then
+            echo "ERROR: Could not obtain JWT for authenticated ZAP scan."
+            exit 1
+          fi
+
+          export ZAP_AUTH_HEADER_VALUE="Bearer ${TOKEN}"
+          export ZAP_AUTH_HEADER=Authorization
+          export ZAP_AUTH_HEADER_SITE=127.0.0.1
+
+          docker run --rm --network host \
+            -e ZAP_AUTH_HEADER_VALUE \
+            -e ZAP_AUTH_HEADER \
+            -e ZAP_AUTH_HEADER_SITE \
+            -v "$PWD/zap-reports:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-api-scan.py \
+              -t http://127.0.0.1:8080/v3/api-docs \
+              -f openapi \
+              -J /zap/wrk/novapay-zap-authenticated-report.json \
+              -r /zap/wrk/novapay-zap-authenticated-report.html \
+              -I
+
+          unset TOKEN ZAP_AUTH_HEADER_VALUE
+
+          test -s zap-reports/novapay-zap-authenticated-report.json
+          test -s zap-reports/novapay-zap-authenticated-report.html
+
+          echo "PASS: Authenticated ZAP JSON and HTML reports generated."
       - name: Verify image tag and revision
         env:
           IMAGE_TAG: ${{ github.sha }}
@@ -198,6 +298,8 @@ jobs:
             app/trivy-results.json
             app/zap-reports/novapay-zap-report.json
             app/zap-reports/novapay-zap-report.html
+            app/zap-reports/novapay-zap-authenticated-report.json
+            app/zap-reports/novapay-zap-authenticated-report.html
           if-no-files-found: warn
           retention-days: 30
 
@@ -208,24 +310,26 @@ jobs:
         run: |
           python pipeline/security/scripts/report_gate.py \
             trivy app/trivy-results.json
-
       - name: Enforce OWASP ZAP High-risk threshold
         if: always()
         working-directory: ${{ github.workspace }}
         run: |
           python pipeline/security/scripts/report_gate.py \
             zap app/zap-reports/novapay-zap-report.json
-
-      - name: Enforce ZAP scan and report generation
-        if: always() && steps.zap-api.outcome == 'failure'
+      - name: Enforce authenticated ZAP High-risk threshold
+        if: always()
+        working-directory: ${{ github.workspace }}
         run: |
-          echo "ERROR: ZAP API scan or report generation failed."
+          python pipeline/security/scripts/report_gate.py \
+            zap app/zap-reports/novapay-zap-authenticated-report.json
+      - name: Enforce ZAP scan and report generation
+        if: always() && (steps.zap-api.outcome == 'failure' || steps.zap-api-authenticated.outcome == 'failure')
+        run: |
+          echo "ERROR: A ZAP API scan or report generation failed."
           exit 1
-
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color
-
       - name: Stop containers
         if: always()
         run: docker compose down -v
@@ -238,35 +342,29 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
-
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-
       - name: Install policy validation dependencies
         run: |
           python -m pip install --disable-pip-version-check \
             PyYAML==6.0.3 \
             jsonschema==4.25.1
-
       - name: Run Python policy and audit evidence unit tests
         run: |
           python -m unittest discover \
             -s pipeline/policies/tests \
             -p "test_*.py" -v
-
       - name: Run security report gate unit tests
         run: |
           python -m unittest discover \
             -s pipeline/security/tests \
             -p "test_*.py" -v
-
       - name: Prepare Kubernetes manifests for policy evaluation
         run: |
           python pipeline/policies/scripts/validate_manifests.py \
             --output-dir pipeline/policies/.generated
-
       - name: Validate OPA policy syntax
         run: |
           docker run --rm \
@@ -274,7 +372,6 @@ jobs:
             -w /workspace \
             openpolicyagent/opa:1.23.0 \
             check --strict pipeline/policies/rego pipeline/policies/tests
-
       - name: Run OPA policy unit tests
         run: |
           docker run --rm \
@@ -288,7 +385,6 @@ jobs:
         if: always()
         run: |
           python pipeline/policies/scripts/generate_audit_evidence.py
-
       - name: Validate policy audit evidence against JSON Schema
         if: always()
         run: |
@@ -316,19 +412,16 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
       - name: Set up Java 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-
       - name: Download build and coverage artifacts
         uses: actions/download-artifact@v7
         with:
           name: novapay-test-reports
           path: app/target
-
       - name: Run SonarQube analysis
         working-directory: app
         env:
@@ -354,23 +447,19 @@ jobs:
     steps:
       - name: Checkout source code
         uses: actions/checkout@v7
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Set lowercase image name
         id: image
         run: |
           IMAGE_NAME="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
           echo "image=ghcr.io/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
-
       - name: Build and publish commit-tagged image
         id: build
         uses: docker/build-push-action@v6
@@ -386,7 +475,6 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
       - name: Record published image and immutable digest
         env:
           IMAGE: ${{ steps.image.outputs.image }}
@@ -470,7 +558,6 @@ jobs:
             --type slsaprovenance1 \
             --predicate provenance.json \
             "${IMAGE_REF}"
-
       - name: Verify Cosign provenance attestation
         env:
           IMAGE: ${{ steps.image.outputs.image }}

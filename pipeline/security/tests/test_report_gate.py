@@ -292,5 +292,45 @@ class LicenseGateCliTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAIL:", result.stderr)
 
+    def test_missing_report_file_exits_with_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report_path = Path(directory) / "missing-sbom.json"
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "pipeline/security/scripts/report_gate.py",
+                    "license",
+                    str(report_path)
+                ],
+                capture_output=True,
+                text=True,
+                check=False
+            )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ERROR:", result.stderr)
+
+    def test_malformed_json_report_exits_with_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            report_path = Path(directory) / "malformed-sbom.json"
+            report_path.write_text("{ invalid json", encoding="utf-8")
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "pipeline/security/scripts/report_gate.py",
+                    "license",
+                    str(report_path)
+                ],
+                capture_output=True,
+                text=True,
+                check=False
+            )
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("ERROR:", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

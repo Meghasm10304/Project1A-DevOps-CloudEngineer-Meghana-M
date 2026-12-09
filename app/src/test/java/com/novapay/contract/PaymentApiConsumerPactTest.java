@@ -54,7 +54,9 @@ class PaymentApiConsumerPactTest {
                 .uponReceiving("a valid request to create a payment")
                 .path("/api/v1/payments")
                 .method("POST")
-                .headers(Map.of("Content-Type", "application/json"))
+                .headers(Map.of(
+                        "Content-Type", "application/json",
+                        "Authorization", "Bearer test-token"))
                 .body("""
                         {
                           "senderAccount": "1234567890",
@@ -89,6 +91,7 @@ class PaymentApiConsumerPactTest {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(mockServer.getUrl() + "/api/v1/payments"))
                 .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer test-token")
                 .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                 .build();
 
