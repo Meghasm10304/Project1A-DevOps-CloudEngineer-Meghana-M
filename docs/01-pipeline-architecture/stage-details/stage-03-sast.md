@@ -1,67 +1,68 @@
-
 # Stage 3: Static Analysis & SAST
 
 ## Objective
-Analyze source code for security vulnerabilities, coding defects, and maintainability issues before it proceeds through the pipeline.
+Analyze application source code for security vulnerabilities, coding defects, and maintainability issues before the pipeline accepts the build for subsequent stages.
 
 ## Tools
+
 | Tool | Purpose |
 |---|---|
-| SonarQube Community Build | Static code analysis and security checks |
+| SonarQube Community Build | Static code analysis, security analysis, bug detection, and maintainability assessment |
+| Sonar Maven Scanner | Submit Maven project analysis to SonarQube |
 | GitHub Actions | Automate analysis during CI |
 
-**Why SonarQube?** It combines code-quality metrics, security analysis, and configurable quality gates in one platform. Semgrep is an alternative, but is not required in this pipeline.
+**Why SonarQube?** It integrates with the existing Java and Maven build, provides centralized analysis results, and supports quality-gate evaluation. Semgrep is an alternative but is not required by this implementation.
 
 ## Inputs
 - Application source code and Git commit SHA.
 - Maven project configuration and dependency definitions.
-- SonarQube project configuration and quality gate settings.
+- SonarQube project key and server configuration.
 - Build and test results from Stage 2.
+- SonarQube authentication token supplied through GitHub Actions secrets.
 
 ## Process
-1. Run SonarQube analysis on the application source code.
-2. Identify security vulnerabilities, bugs, and code-quality issues.
-3. Evaluate results against the configured quality gate.
-4. Publish the analysis report for review.
+1. Complete the required build and test job.
+2. Configure the Sonar Maven Scanner.
+3. Execute static analysis against the application source code.
+4. Submit the analysis results to the configured SonarQube server.
+5. Wait for the configured SonarQube quality gate result.
+6. Publish and retain the analysis result for review.
 
 ## Quality Gates
+
+Target architecture requirements:
 - Critical vulnerabilities: 0.
-- High vulnerabilities: Maximum 2.
-- Technical debt ratio for new code: Maximum 5%.
-- Failed quality gates block pipeline progression.
+- High vulnerabilities: maximum 2.
+- Technical debt ratio on new code: maximum 5%.
+- Failed configured quality gates must block pipeline progression.
+
+Implementation qualification:
+These numeric thresholds are design requirements. Their enforcement must be confirmed against the actual SonarQube quality-gate configuration. A successful scanner invocation with quality-gate waiting enabled confirms the result of the configured gate; it does not independently prove that every proposed threshold is configured.
 
 ## Failure Handling
-- Critical or excessive high-severity findings: block the pipeline.
-- Quality gate failure: review findings, fix the code, and rerun analysis.
-- Scanner or server failure: inspect logs and retry after resolving the issue.
+- Critical or excessive high-severity findings: investigate and remediate the findings according to the configured quality gate.
+- Quality-gate failure: inspect the SonarQube report, correct the identified issues, and submit a new analysis.
+- Scanner or server failure: inspect runner connectivity, SonarQube availability, credentials, and scanner logs.
+- Missing credentials or invalid configuration: correct the GitHub Actions secrets or project configuration before retrying.
+- Do not treat an unavailable analysis result as a successful security check.
 
 ## Retry and Skip Logic
-- Retry transient scanner or server failures once after checking service availability.
-- Do not retry quality gate failures without correcting the identified issues.
-- Do not skip analysis for application source-code changes.
-- Skip analysis only when changes are confirmed to be unrelated to application code, subject to the configured workflow conditions.
+- Retry transient scanner, network, or server failures once after checking service availability.
+- Do not retry quality-gate failures without correcting the identified issues.
+- Do not skip analysis for application source-code changes when the workflow conditions require it.
+- Analysis may be skipped only when the configured workflow conditions establish that the job is not applicable to the triggering event or changed files.
+- A branch excluded by a job condition will not become eligible simply by rerunning the same workflow.
 
 ## Output
-- Static analysis and security report.
-- Vulnerability and code-quality findings.
-- Quality gate result.
-
-## Implementation Status
-
-- SonarQube analysis is implemented through the `sonar-analysis` job, using the self-hosted runner labelled `sonarqube` and Maven scanner plugin 5.2.0.4988.
-- The job depends on `build-test` and runs on pushes to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`.
-- The feature-branch condition was added so the active database-migration work receives the same SonarQube analysis; it still requires the configured self-hosted runner and SonarQube secrets to be available.
-- The documented Critical/High/debt thresholds are design requirements; do not assume each is enforced unless the SonarQube quality-gate configuration is verified.
-
-## SLA
-Design target: approximately 2 minutes, depending on project size and analysis server availability. This is not a measured or enforced CI SLA.
-
-## Audit Evidence
-Commit SHA, SonarQube analysis report, quality gate result, identified findings, and workflow run ID.
+- SonarQube static-analysis report.
+- Security vulnerability, bug, and maintainability findings.
+- Analysis task and project identifiers.
+- Configured quality-gate result.
+- GitHub Actions job result and workflow run reference.
 
 ## Implementation Status and Verified Configuration
 
-**Status:** SonarQube analysis is implemented for the branches allowed by the current workflow condition. It is not currently triggered for every feature branch.
+**Status:** SonarQube analysis is implemented in GitHub Actions and was successfully validated in CI Run #48 on commit `c0dde44` on `main`.
 
 ### Verified configuration
 
@@ -71,25 +72,46 @@ Commit SHA, SonarQube analysis report, quality gate result, identified findings,
 | Scanner | `sonar-maven-plugin:5.2.0.4988` |
 | Java | 21 |
 | Project key | `novapay-payments-api` |
-| Quality gate wait | `-Dsonar.qualitygate.wait=true` |
+| Quality-gate wait | `-Dsonar.qualitygate.wait=true` |
 | CI invocation | Maven Sonar scanner goal from the `app` working directory |
+| Workflow job | `sonar-analysis` |
+| Job dependency | `build-test` |
+| Authentication | `SONAR_TOKEN` and `SONAR_HOST_URL` supplied through GitHub Actions secrets |
 
-The workflow supplies `SONAR_TOKEN` and `SONAR_HOST_URL` through GitHub Actions secrets. Do not place secret values in this specification or in repository files.
+Secret values must never be stored in this specification or committed to the repository.
+
+### CI validation evidence
+GitHub Actions Run #48 (`48329597267`) completed successfully on commit `c0dde44`. All five workflow jobs passed, including the SonarQube analysis job.
+
+This confirms that the configured SonarQube analysis and quality-gate wait completed successfully for that run. It does not establish that every target numeric threshold is configured or that all feature branches receive analysis.
 
 ### Workflow trigger limitation
-The current `sonar-analysis` job is restricted to pushes to `main` and `fix/spring-boot-4-security-upgrade`, and depends on `build-test`. The active branch `feature/zero-downtime-db-migration` is excluded by that condition.
+SonarQube execution is subject to the branch, event, and job conditions in `.github/workflows/novapay-ci.yml`. Run #48 validates the `main` branch execution.
 
-A previous eligible-branch analysis and passing quality gate have been demonstrated. This does not establish that the current feature branch has a fresh analysis result.
+Do not claim that every feature branch receives SonarQube analysis without checking the current job-level `if` condition and workflow triggers. A successful run on `main` does not prove coverage of other branches.
 
 ### Quality gate interpretation
-The architecture's proposed thresholds (zero critical findings, no more than two high findings, and a new-code technical-debt ratio no greater than 5%) are target requirements. Do not claim that each threshold is enforced unless the actual SonarQube quality-gate configuration is inspected and the relevant analysis result is available.
+The architecture's proposed thresholds (zero critical findings, no more than two high findings, and a new-code technical-debt ratio no greater than 5%) remain target requirements until verified in the SonarQube project configuration.
 
-The scanner invocation waits for the configured SonarQube quality gate. A successful Maven command is evidence of a passed gate for that analysis, not proof that all proposed thresholds are configured.
+The scanner invocation waits for the configured SonarQube quality gate. A successful Maven scanner command is evidence that the configured gate passed for that analysis; it is not proof that all proposed thresholds are enforced.
 
 ### Failure and retry behaviour
-- Quality gate failure: inspect the SonarQube findings and remediate the code; do not retry unchanged findings as a workaround.
-- Scanner or server availability failure: inspect runner connectivity, service health and credentials, then retry once when the cause is transient.
-- Missing analysis caused by the branch condition: correct the workflow condition if feature-branch analysis is required; rerunning the unchanged workflow will not make an excluded branch eligible.
+- Quality-gate failure: inspect findings and remediate the code before submitting another analysis.
+- Scanner or server availability failure: inspect runner connectivity, service health, credentials, and logs; retry once if the cause is transient.
+- Missing analysis caused by branch or event conditions: correct the workflow condition if analysis is required for that branch or event.
+- Missing or invalid SonarQube credentials: correct the GitHub Actions secret configuration; never expose secret values in logs or documentation.
 
-### Evidence
-Retain the commit SHA, workflow run ID, scanner version, SonarQube task/analysis identifier, quality-gate result and findings report. Record the branch condition that applied to the run.
+### SLA
+Design target: approximately 2 minutes, depending on project size, runner availability, and SonarQube server performance. This is a planning target, not a measured or enforced CI SLA.
+
+### Audit Evidence
+Retain:
+- Commit SHA and branch.
+- GitHub Actions workflow run ID.
+- SonarQube scanner version.
+- SonarQube project key and analysis/task identifier.
+- Analysis report and findings.
+- Quality-gate result.
+- Job logs and timestamps.
+
+These records provide traceability between the source revision, analysis execution, and security-quality decision.

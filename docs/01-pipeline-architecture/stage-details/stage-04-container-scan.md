@@ -83,6 +83,17 @@ Four dependencies currently require manual licence assessment. These findings ar
 - Do not treat an empty or missing report as a successful scan.
 - Licence exceptions are not currently automated because protected approval and exception-expiry workflows are not implemented.
 
+## SLA
+
+Design target: complete dependency and container vulnerability scanning,
+SBOM generation, report upload and severity-gate evaluation within
+10 minutes per CI run.
+
+This is a planning target, not a measured or enforced SLA. Actual duration
+depends on image size, dependency count, registry availability and scanner
+database updates. Record stage duration in GitHub Actions evidence and
+review it against this target.
+
 ## Output
 
 - Trivy JSON vulnerability report.
@@ -139,7 +150,6 @@ The following are not implemented:
 - Protected legal approval and automated licence-exception approval/expiry workflows; dependency licence classification and prohibited-licence blocking are implemented separately in the Build and Test CI job.
 - Automated vulnerability exception approval.
 - Production cluster admission enforcement.
-- Image signing and signature verification.
 - Automated deployment approval.
 
 ### Evidence

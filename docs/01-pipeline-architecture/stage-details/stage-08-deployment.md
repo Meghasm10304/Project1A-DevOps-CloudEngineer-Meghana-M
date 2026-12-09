@@ -1,106 +1,153 @@
-
 # Stage 8: Deployment & Verification
 
 ## Objective
-Deploy NovaPay using GitOps practices, progressively route production traffic, and verify application health while minimizing downtime.
+
+Deploy NovaPay using controlled Kubernetes rollout strategies, progressively route traffic, and verify application health while minimizing downtime.
+
+The project contains local Minikube Blue-Green and AWS K3s/Istio demonstrations. These demonstrate deployment and traffic-management capabilities separately from the GitHub Actions CI pipeline. Automated CI-to-cluster deployment is not implemented.
 
 ## Tools
+
 | Tool | Purpose |
 |---|---|
 | Kubernetes | Run and manage application workloads |
-| ArgoCD | Synchronize Kubernetes deployments from the GitOps repository |
-| Istio | Manage traffic routing for canary and blue-green deployments |
-| Prometheus | Monitor application and deployment metrics |
-| GitHub Actions | Automate deployment verification and pipeline progression |
+| Minikube | Local Kubernetes Blue-Green demonstration |
+| K3s | Lightweight Kubernetes environment on AWS EC2 |
+| Istio | Manage ingress and weighted Blue-Green/Canary traffic routing |
+| PostgreSQL | Persist payment application data |
+| Redis | Share application session state across deployment versions |
+| GitHub Actions | Build, test, secure and publish application images |
+| Prometheus | Intended monitoring and SLO evaluation; not implemented in the current deployment demonstration |
+| ArgoCD | Intended GitOps synchronization; not implemented |
 
 ## Inputs
-- Approved application image reference and immutable digest.
-- GitOps repository and Kubernetes manifests.
-- Kubernetes cluster and ArgoCD application configuration.
-- Istio traffic-routing configuration.
+
+- Application image reference and immutable digest.
+- Blue and Green Kubernetes Deployment manifests.
+- Kubernetes cluster and namespace configuration.
+- Istio Gateway, VirtualService and traffic-routing configuration for the AWS demonstration.
+- PostgreSQL and Redis configuration.
 - Smoke-test and synthetic transaction definitions.
-- Prometheus monitoring endpoints and approved SLO thresholds.
-- Previous stable deployment revision for rollback.
+- Health and readiness endpoints.
+- Previous stable deployment configuration for rollback.
+- Monitoring and SLO thresholds for a future production implementation.
 
 ## Process
-1. Update the GitOps repository with the approved application image digest and Kubernetes manifests.
-2. ArgoCD synchronizes the desired configuration with the Kubernetes cluster.
-3. Verify deployment status, readiness, and health checks.
-4. Use Istio to route traffic progressively through canary or blue-green deployment strategies.
-5. Run smoke tests and synthetic transactions against the deployed application.
-6. Monitor error rate, latency, and service health using Prometheus.
-7. Promote the deployment when verification checks pass.
+
+1. Build and verify the application image through GitHub Actions.
+2. Publish the verified image to GHCR with a commit tag and immutable digest.
+3. Prepare the deployment manifests and required application configuration.
+4. Deploy Blue and Green application workloads to the Kubernetes environment.
+5. Verify pod readiness and application health.
+6. Configure the Kubernetes Service or Istio VirtualService to direct traffic to the intended version.
+7. For the AWS demonstration, configure weighted traffic distribution between Blue and Green.
+8. Validate payment API behaviour and shared persistent application state.
+9. Test rollback by changing the traffic distribution back to the stable version.
+10. Retain deployment configuration, test output and traffic-validation evidence.
 
 ## Quality Gates
-- Kubernetes workloads must become healthy and ready within the configured deployment timeout.
-- Smoke tests and synthetic transactions must pass.
-- Error rate must remain below 0.1% during the observation window.
-- Application latency must remain below the approved 200 ms threshold.
-- Traffic promotion requires successful health, smoke-test, and monitoring checks.
-- Rollback must be available before production traffic is shifted.
-- Failed verification blocks deployment promotion.
+
+- Kubernetes application pods must become ready.
+- Application readiness and liveness checks must pass.
+- Application workloads must use the expected image reference.
+- PostgreSQL connectivity and payment persistence must work.
+- Redis-backed sessions must be accessible across Blue and Green where shared sessions are configured.
+- Traffic routing must direct requests to the intended deployment versions.
+- Rollback must restore traffic to the selected stable version.
+- A failed deployment verification must prevent further traffic promotion.
+- Production traffic promotion must not be claimed as automated unless an automated deployment controller and verification workflow are implemented.
+
+The following are intended production SLO targets, not currently enforced deployment gates:
+
+- Error rate below 0.1% during the observation window.
+- Application latency below the approved 200 ms threshold.
+- Automated promotion only after health, smoke-test and monitoring checks pass.
 
 ## Failure Handling
-- Deployment or readiness failure: stop traffic progression.
-- Health check or smoke test failure: initiate automatic rollback to the previous stable version.
-- Error rate or latency threshold breach: roll back the deployment and alert the SRE team.
-- ArgoCD synchronization failure: inspect deployment status and configuration before retrying.
+
+- Deployment or readiness failure: stop traffic progression and investigate pod events, logs and configuration.
+- Application health failure: do not promote the affected version.
+- PostgreSQL connection failure: investigate database readiness, credentials and connectivity.
+- Redis session failure: investigate Redis readiness, authentication and session configuration.
+- Traffic-routing failure: inspect Istio Gateway, VirtualService and destination configuration.
+- Rollback failure: stop further traffic changes and restore the last known working routing configuration manually.
+- Image-pull failure: verify the image digest, registry credentials and Kubernetes pull secret.
 
 ## Retry and Skip Logic
-- Retry transient ArgoCD synchronization or Kubernetes API failures once after checking cluster health.
-- Do not retry failed smoke tests or SLO breaches without investigating the cause.
-- Do not skip readiness, smoke-test, or monitoring checks before traffic promotion.
-- Stop traffic progression immediately when a rollback threshold is breached.
-- If rollback cannot be completed automatically, stop further traffic changes and escalate to the SRE team.
+
+- Retry transient Kubernetes API or image-pull failures only after investigating the underlying cause.
+- Do not retry confirmed application failures without correcting the cause.
+- Do not skip readiness or application health checks.
+- Do not promote traffic while the selected version is unhealthy.
+- If automated rollback is unavailable, perform and verify the rollback manually.
+- Do not describe a manually operated deployment demonstration as automated CI/CD deployment.
 
 ## Output
-- Deployment and synchronization status.
-- Verified application image digest and version.
-- Smoke test and synthetic transaction results.
-- Deployment health and monitoring metrics.
-- Rollback or promotion records.
+
+- Kubernetes deployment and pod status.
+- Application health and readiness results.
+- Image tag and immutable digest.
+- Service and Istio traffic-routing configuration.
+- Blue-Green or Canary traffic-validation results.
+- PostgreSQL persistence and Redis session-validation results.
+- Rollback evidence.
+- GitHub Actions build and image-publication evidence.
 
 ## Implementation Status
 
-- A local Minikube blue-green demonstrator is implemented in namespace `novapay-demo`, with separate Blue and Green application Deployments and a shared PostgreSQL StatefulSet/PVC.
-- A synthetic payment was created through Blue and read through Green; the Service selector was manually switched and rollback to Blue was tested.
-- Green has a separate `green-v2` image/release-metadata demonstration. Traffic switching is a manual Kubernetes Service selector update.
-- This is not an Istio/Argo CD production rollout. Redis-backed sessions, canary progression, statistical analysis, automated traffic switching/rollback, Prometheus SLO evaluation and sustained-load zero-downtime testing are not implemented.
-- No production zero-downtime guarantee is claimed.
+**Status: Local Minikube Blue-Green and AWS K3s/Istio traffic-management demonstrations are implemented. Automated deployment from GitHub Actions, GitOps synchronization and production SLO-based promotion are not implemented.**
 
-## SLA
-Design target: approximately 5 minutes, depending on deployment and verification time. This is not a measured or enforced CI SLA.
+### Local Minikube Blue-Green implementation
 
-## Audit Evidence
-Git SHA, image digest, GitOps commit, ArgoCD synchronization status, Istio traffic configuration, test results, monitoring metrics, rollback records, and workflow run ID.
-
-## Implementation Status and Verified Configuration
-
-**Status: Partially implemented — local Minikube Blue-Green demonstration.**
-
-### Verified implementation
 - A local Minikube Kubernetes cluster is used for the deployment demonstration.
 - The `novapay-demo` namespace contains separate Blue and Green application Deployments.
 - Both application versions connect to a shared PostgreSQL 16 StatefulSet and persistent volume claim.
-- The Blue and Green Deployments define startup, readiness and liveness probes.
-- Both Deployment manifests specify non-root execution, disabled privilege escalation, dropped Linux capabilities, resource requests and limits, and a `RuntimeDefault` seccomp profile.
 - The Blue Deployment uses `novapay/payments-api:local`.
 - The Green Deployment uses `novapay/payments-api:green-v2` and the release metadata value `green-v2-demo`.
 - A Green preview Service permits testing the Green Deployment separately from the main application Service.
-- The local demonstration created a synthetic payment through Blue and retrieved the same payment through Green using the shared database.
+- A synthetic payment was created through Blue and retrieved through Green using the shared database.
 - The main Kubernetes Service selector was switched between Blue and Green and switched back to demonstrate manual rollback.
-- Readiness/liveness checks and the shared database connection were verified during the demonstration.
+- Readiness and liveness checks and the shared database connection were verified during the demonstration.
+- The Blue and Green image references use different release identifiers, but this does not establish a functional application-code upgrade.
+
+### AWS K3s and Istio implementation
+
+- A separate AWS EC2 environment runs Ubuntu 24.04.5 LTS with K3s.
+- Istio 1.32.1 is installed, with the `novapay-demo` namespace configured for sidecar injection.
+- Blue and Green NovaPay application workloads are deployed in the AWS Kubernetes environment.
+- PostgreSQL and Redis are deployed with persistent storage.
+- Istio ingress is configured through an Istio Gateway and NodePort.
+- The Istio VirtualService was configured for a weighted Blue-Green/Canary distribution of 90% Blue and 10% Green.
+- A 100-request sample produced approximately 89/11 and a later evidence sample produced 88/12. These are observed sample distributions, not a guarantee of exact percentages for every request window.
+- A rollback test changed traffic to 100% Blue; a 50-request validation sample routed all requests to Blue.
+- The 90/10 configuration was restored after rollback validation.
+- An external request to the application information endpoint returned HTTP 200 through the Istio ingress path.
+- Redis-backed session sharing was validated by creating a demo session through Blue and retrieving it through Green.
+- The session was invalidated and a subsequent retrieval returned the expected not-found result.
 
 ### Not implemented or not verified
-- Service selector changes are performed manually; automated traffic switching is not configured.
+
+- GitHub Actions does not automatically deploy the published image to Minikube or AWS K3s.
 - ArgoCD GitOps synchronization is not implemented.
-- Istio VirtualService or other automated traffic-splitting resources are not deployed.
-- Canary progression and automated statistical analysis are not implemented.
+- AWS traffic-weight changes and rollback are manually configured; an automated progressive delivery controller is not implemented.
+- Automated statistical analysis and automated rollback based on error-rate or latency thresholds are not implemented.
 - Prometheus-driven SLO evaluation and automated promotion are not implemented.
-- Automated rollback on failed smoke tests or SLO breaches is not implemented.
 - No sustained-load test establishes zero-downtime behaviour under production-like traffic.
-- The Blue and Green image artifacts have different release identifiers, but they use the same application source; this does not demonstrate a functional application-code upgrade.
-- The documented five-minute SLA is a design target, not a measured or enforced pipeline limit.
+- The AWS demonstration does not establish a production zero-downtime guarantee.
+- Production approval and Kubernetes admission enforcement are not integrated into the deployment environment.
 
 ### Evidence and limitations
-The Minikube exercise demonstrates local Blue-Green deployment mechanics, shared database state and manual Service-based switching and rollback. It is not evidence of an automated production deployment platform, Istio traffic management, Canary delivery or a production zero-downtime guarantee. The demonstration uses synthetic data and does not establish regulatory compliance.
+
+The Minikube demonstration establishes local Blue-Green deployment mechanics, shared database state and manual Service-based switching and rollback.
+
+The AWS demonstration establishes K3s deployment, Istio weighted traffic routing, manual rollback, PostgreSQL-backed application persistence and Redis-backed cross-version session sharing.
+
+These demonstrations are separate from the GitHub Actions image-publication pipeline. They do not establish automated GitOps deployment, automated progressive delivery, production SLO enforcement, regulatory compliance certification or a production zero-downtime guarantee.
+
+## SLA
+
+Design target: approximately 5 minutes, depending on deployment and verification time. This is not a measured or enforced CI or deployment SLA.
+
+## Audit Evidence
+
+Retain the Git SHA, image digest, Kubernetes Deployment and Service manifests, Istio Gateway and VirtualService configuration, pod readiness results, application health responses, traffic-distribution samples, PostgreSQL persistence validation, Redis session-sharing validation, rollback results and relevant workflow run references.

@@ -10,14 +10,15 @@ Ensure that every pipeline execution starts from traceable, reviewed, and authen
 - **GitHub Actions** for receiving repository events and starting the pipeline.
 
 ## Tool Selection Rationale
-GitHub integrates source management, pull-request reviews, signed-commit verification, and Actions triggers in one platform. This keeps the source-control workflow auditable and avoids introducing a separate webhook service. The design uses GitHub repository protections available on the repository's plan; it does not assume GitHub Enterprise-only features.
+GitHub provides source management, pull-request reviews, repository settings, and Actions triggers in one platform. Git and GitHub support signed commits, but signed-commit verification and enforcement are not currently configured in the inspected workflow. Repository governance controls must be verified independently in GitHub settings.
 
 ## Branching Strategy
-- `main`: protected production-ready branch.
-- `feature/<name>`: application or infrastructure changes; merged through pull requests.
-- `release/<version>`: stabilization and release-candidate fixes.
-- `hotfix/<name>`: urgent fixes created from the production release baseline and merged back into the maintained branches.
-- Version tags use semantic versioning, for example `v1.2.0`, to identify release builds.
+Target branching strategy:
+- `main`: intended protected production-ready branch; protection must be independently verified in GitHub settings.
+- `feature/<name>`: application or infrastructure changes; intended to be merged through pull requests.
+- `release/<version>`: intended for stabilization and release-candidate fixes.
+- `hotfix/<name>`: intended for urgent fixes created from the production release baseline and merged back into maintained branches.
+- Version tags use semantic versioning, for example `v1.2.0`, to identify release builds. Automated tag-triggered release processing is not currently configured in the inspected workflow.
 
 ## Inputs
 - Git commits pushed to feature, release, or hotfix branches.
@@ -25,18 +26,30 @@ GitHub integrates source management, pull-request reviews, signed-commit verific
 - Version tags matching `v*`.
 
 ## Trigger Configuration
+Target design:
 - Start validation on pushes to relevant branches.
 - Start validation and review checks when a pull request targets `main` or a release branch.
 - Start the release pipeline when a semantic-version tag is pushed.
 - In the monorepo, use path filters so application changes trigger application validation and pipeline/infrastructure changes trigger their relevant checks. Changes to shared configuration or workflow files must not be skipped.
 
+Currently verified workflow behavior:
+- Push triggers are configured for `main`, `fix/spring-boot-4-security-upgrade`, and `feature/zero-downtime-db-migration`, subject to path filters.
+- Pull-request validation targets `main`.
+- Manual workflow dispatch is enabled.
+- Automated release-tag and release-branch PR triggers are not established by the inspected workflow.
+
 ## Quality Gates
-- Commits must be signed using GPG or SSH, and signatures must be verified.
-- Direct pushes to `main` are blocked; changes must arrive through an approved pull request.
-- At least one approving review is required before merge.
-- Required CI and security status checks must pass before merge.
-- Stale approvals are dismissed when new commits are pushed, where repository settings support this control.
-- Release tags must point to an approved, reviewed commit.
+
+Target repository governance requirements:
+- Commits should be signed using GPG or SSH, with signatures verified.
+- Direct pushes to `main` should be blocked; changes should arrive through approved pull requests.
+- At least one approving review should be required before merge.
+- Required CI and security status checks should pass before merge.
+- Stale approvals should be dismissed when new commits are pushed, where repository settings support this control.
+- Release tags should point to approved, reviewed commits.
+
+Implementation limitation:
+These governance requirements are not enforced by the inspected workflow YAML. Their actual enforcement must be independently verified in GitHub repository settings.
 
 ## Outputs
 - Verified commit SHA and branch/tag reference.
@@ -74,7 +87,7 @@ Retain the commit SHA, author, signature-verification result, branch or tag, pul
 
 ### Verified configuration
 - Repository: GitHub repository `Meghasm10304/Project1A-DevOps-CloudEngineer-Meghana-M`.
-- Active working branch during this review: `feature/zero-downtime-db-migration`.
+- Active working branch at the time of this review: `main`.
 - Remote name: `origin`.
 - CI orchestration: GitHub Actions.
 - The workflow is stored at `.github/workflows/novapay-ci.yml`.

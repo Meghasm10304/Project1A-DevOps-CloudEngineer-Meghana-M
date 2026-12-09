@@ -2,31 +2,41 @@
 
 ## Objective
 
-Test the running NovaPay application for security weaknesses that may only become visible during execution.
+Test the running NovaPay application for security weaknesses that may only become visible during execution. The CI pipeline performs both unauthenticated and authenticated OpenAPI-driven API scans against a disposable Docker Compose environment.
 
 ## Tools
 
 | Tool | Purpose |
 |---|---|
-| OWASP ZAP | Automated API baseline security scanning |
-| GitHub Actions | Run the scan, evaluate findings and retain reports |
+| OWASP ZAP | Unauthenticated and authenticated API baseline security scanning |
+| Keycloak | Issue a client-credentials JWT for authenticated scanning |
+| GitHub Actions | Start the test environment, run scans, retain reports and enforce gates |
 | Python security report gate | Enforce the configured ZAP risk threshold |
 
 ## Inputs
 
-- Running NovaPay application in the CI Docker Compose environment.
+- Running NovaPay application and PostgreSQL in the CI Docker Compose environment.
+- Keycloak service and generated NovaPay realm configuration.
+- CI client secret stored as the `NOVAPAY_DAST_CLIENT_SECRET` GitHub Actions secret.
 - Application OpenAPI specification exposed at `/v3/api-docs`.
+- JWT issued through the Keycloak client-credentials flow.
 - OWASP ZAP JSON and HTML reports.
-- Security threshold implemented in the report-gate script.
+- Security thresholds implemented in `pipeline/security/scripts/report_gate.py`.
 
 ## Process
 
-1. Start the application and its dependencies using Docker Compose in CI.
-2. Run the OWASP ZAP API baseline scan against the application's OpenAPI endpoint.
-3. Generate JSON and HTML reports.
-4. Upload the reports as workflow evidence.
-5. Evaluate the JSON report using the Python security report gate.
-6. Fail the security job if a High-risk finding or invalid report condition is detected.
+1. Generate the CI Keycloak realm configuration using the configured client secret.
+2. Start the disposable application, PostgreSQL and Keycloak environment.
+3. Wait for Keycloak readiness and verify application readiness.
+4. Obtain a JWT using the `novapay-dast` client and client-credentials grant.
+5. Verify that the JWT can authenticate a payment API request.
+6. Run the unauthenticated OWASP ZAP API baseline scan against `/v3/api-docs`.
+7. Run the authenticated OWASP ZAP API baseline scan using the JWT Authorization header.
+8. Generate JSON and HTML reports for both scans.
+9. Upload the reports as GitHub Actions evidence.
+10. Evaluate both JSON reports using the Python security report gate.
+11. Fail the security job if a blocking finding, invalid report or scan-generation failure is detected.
+12. Stop the disposable Docker Compose environment.
 
 ## Implemented Security Enforcement
 
@@ -39,19 +49,11 @@ The current ZAP policy is:
 | 1 | Low | Report-only |
 | 0 | Informational | Report-only |
 
-The gate blocks the job if the report is missing, invalid JSON, structurally malformed, empty, or contains an invalid risk code.
+The report gate rejects missing reports, invalid JSON, malformed or empty reports, and invalid risk codes.
 
-The ZAP scanner command uses `-I`, which affects the scanner's own warning exit behaviour. The separate Python report gate is the implemented enforcement mechanism for High-risk findings.
+The ZAP commands use `-I`, which affects the scanner's own warning exit behaviour. The separate Python report gate is the enforcement mechanism for High-risk findings.
 
-ZAP scan or report-generation failure is also explicitly enforced after the evidence-upload step.
-
-## Design Targets Not Yet Implemented
-
-- Authenticated API security scanning.
-- A separate isolated staging deployment for DAST.
-- A full active penetration-testing programme.
-- An integrated false-positive approval and exception workflow.
-- Automated security remediation and retesting.
+The workflow also explicitly fails if either ZAP scan or its report generation fails. Report upload is attempted before the report gates so that available evidence is retained when a gate fails.
 
 ## Failure Handling
 
@@ -59,53 +61,62 @@ ZAP scan or report-generation failure is also explicitly enforced after the evid
 - Missing or invalid report: fail the security gate because the evidence cannot be evaluated.
 - Empty report: fail the security gate because expected scan results are absent.
 - Invalid risk code: fail the security gate rather than silently accepting an unrecognised result.
+- JWT acquisition failure: fail the authenticated scan path.
 - ZAP scanner or report-generation failure: fail the job after the evidence-upload step.
+- Application or Keycloak readiness failure: fail the environment setup and investigate service logs.
 - A rerun does not remediate a confirmed vulnerability.
 
 ## Retry and Skip Logic
 
-- Investigate transient application startup, scanner or network failures before retrying.
+- Investigate transient application startup, Keycloak, scanner or network failures before retrying.
 - Do not retry confirmed security findings as a substitute for remediation.
 - Do not treat a missing report as a successful scan.
-- Do not describe an unauthenticated API baseline scan as authenticated security testing.
+- Do not treat the authenticated scan as successful unless the JWT acquisition and authenticated scan steps complete.
+- The workflow does not silently skip either configured ZAP report gate.
 
 ## Output
 
-- OWASP ZAP JSON report.
-- OWASP ZAP HTML report.
-- Security gate result.
+- Unauthenticated ZAP JSON and HTML reports.
+- Authenticated ZAP JSON and HTML reports.
+- Security report-gate results.
 - GitHub Actions security artifact.
+- Workflow logs showing scan and gate outcomes.
 
 ## Implementation Status
 
-**Status: Unauthenticated OpenAPI-driven API baseline scanning and High-risk report enforcement are implemented in GitHub Actions. Full authenticated DAST is not implemented.**
+**Status: Authenticated and unauthenticated OpenAPI-driven API baseline scanning and High-risk report enforcement are implemented in GitHub Actions.**
 
 ### Implemented
 
-- OWASP ZAP API baseline scanning runs in the `docker-smoke` job against the running Docker Compose application.
-- The scan imports the application's OpenAPI specification from `/v3/api-docs`.
-- JSON and HTML reports are generated.
+- The `docker-smoke` job starts the disposable application and PostgreSQL environment using Docker Compose.
+- Keycloak is configured for CI using `NOVAPAY_DAST_CLIENT_SECRET`.
+- The workflow waits for Keycloak readiness.
+- The workflow obtains a JWT using the `novapay-dast` client and client-credentials grant.
+- An authenticated payment API request is checked before the DAST scans.
+- An unauthenticated OWASP ZAP API baseline scan runs against `/v3/api-docs`.
+- An authenticated OWASP ZAP API baseline scan runs against the same OpenAPI endpoint using the JWT Authorization header.
+- JSON and HTML reports are generated for both scans.
 - Reports are uploaded in the `novapay-container-security-reports` artifact with 30-day retention.
-- A separate Python report gate blocks ZAP High-risk findings (`riskcode=3`).
-- Informational, Low and Medium findings are report-only.
+- Separate Python report-gate invocations enforce the High-risk threshold for both reports.
 - Missing, malformed, empty or invalid-risk-code reports cause the report gate to fail.
 - ZAP scan or report-generation failures are explicitly enforced after the evidence-upload step.
 - Security report-gate unit tests are included in CI.
 
 ### Verified behaviour and limitations
 
-- The scan is unauthenticated.
-- No separate isolated staging deployment is provisioned for DAST.
+- The scans run against a disposable CI Docker Compose environment, not a separate persistent staging deployment.
+- Authenticated scanning uses a CI client-credentials JWT; it does not represent testing of every user role or authorization scenario.
 - The ZAP command uses `-I`; this does not replace the separate High-risk report gate.
+- Medium, Low and Informational findings are report-only under the current configured policy.
 - No integrated false-positive exception approval workflow exists.
+- The scan is automated API baseline DAST, not a complete manual penetration test.
 - The ten-minute SLA is a design target, not a measured or enforced CI limit.
-- The scan is an API baseline, not a complete authenticated penetration test.
 
 ### Pipeline impact
 
-The ZAP report gate runs in the `docker-smoke` job. A failed security gate prevents that job from succeeding. Since image publishing depends on `docker-smoke`, a failed gate prevents the dependent image-publishing job from proceeding.
+Both ZAP report gates and the scan-generation enforcement step run in the `docker-smoke` job. A failed security gate prevents that job from succeeding. Since image publishing depends on `docker-smoke`, a failed gate prevents the dependent image-publishing job from proceeding.
 
-This is CI enforcement. It does not represent automated deployment approval or production admission control.
+This is CI security enforcement. It does not represent automated deployment approval or production admission control.
 
 ## SLA
 
@@ -113,4 +124,4 @@ Design target: approximately 10 minutes. This is not a measured or enforced CI S
 
 ## Audit Evidence
 
-Retain the Git commit SHA, workflow run ID, scan target, OpenAPI specification endpoint, ZAP JSON and HTML reports, scan configuration, artifact reference and gate result. Record report-only findings separately from blocking findings.
+Retain the Git commit SHA, workflow run ID, scan target, OpenAPI specification endpoint, authentication method, ZAP JSON and HTML reports, scan configuration, artifact reference and gate results. Record report-only findings separately from blocking findings. Do not store JWTs or client secrets in audit artifacts.
