@@ -14,7 +14,6 @@ import com.novapay.repository.PaymentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -25,6 +24,10 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.junit.jupiter.api.BeforeEach;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,8 +42,14 @@ class PaymentServiceTest {
     @Mock
     private PaymentRepository paymentRepository;
 
-    @InjectMocks
+    private MeterRegistry meterRegistry;
     private PaymentService paymentService;
+
+    @BeforeEach
+    void setUp() {
+        meterRegistry = new SimpleMeterRegistry();
+        paymentService = new PaymentService(paymentRepository, meterRegistry);
+    }
 
     private static Payment payment(UUID id, PaymentStatus status) {
         Payment p = new Payment("ACC100001", "ACC200002", new BigDecimal("100.00"), "USD");
@@ -113,6 +122,48 @@ class PaymentServiceTest {
         verify(paymentRepository, never()).save(any());
     }
 
+    @Test
+    void createPayment_recordsAttemptAndPendingPayment() {
+        when(paymentRepository.save(any(Payment.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        paymentService.createPayment(request("ACC100001", "ACC200002", "100.00", "USD"));
+
+        assertThat(meterRegistry.counter("novapay.payment.attempts",
+                "outcome", "attempted").count()).isEqualTo(1);
+        assertThat(meterRegistry.counter("novapay.payments.created",
+                "status", "pending").count()).isEqualTo(1);
+        assertThat(meterRegistry.timer("novapay.payment.creation.duration").count()).isEqualTo(1);
+    }
+
+    @Test
+    void createPayment_recordsCreationError() {
+        assertThatThrownBy(() -> paymentService.createPayment(
+                request("ACC100001", "ACC100001", "100.00", "USD")))
+                .isInstanceOf(InvalidPaymentException.class);
+
+        assertThat(meterRegistry.counter("novapay.payment.attempts",
+                "outcome", "attempted").count()).isEqualTo(1);
+        assertThat(meterRegistry.counter("novapay.payment.creation.errors").count()).isEqualTo(1);
+        assertThat(meterRegistry.counter("novapay.payments.created",
+                "status", "pending").count()).isZero();
+    }
+
+    @Test
+    void updateStatus_recordsCompletedPayment() {
+        UUID id = UUID.randomUUID();
+        when(paymentRepository.findById(id))
+                .thenReturn(Optional.of(payment(id, PaymentStatus.PENDING)));
+        when(paymentRepository.save(any(Payment.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        paymentService.updateStatus(id,
+                new UpdatePaymentStatusRequest(PaymentStatus.COMPLETED, null));
+
+        assertThat(meterRegistry.counter("novapay.payments.completed").count()).isEqualTo(1);
+        assertThat(meterRegistry.counter("novapay.payments.failed").count()).isZero();
+    }
+
     // ---------- get ----------
 
     @Test
@@ -173,6 +224,8 @@ class PaymentServiceTest {
 
         assertThat(response.status()).isEqualTo(PaymentStatus.FAILED);
         assertThat(response.failureReason()).isEqualTo("Insufficient funds");
+        assertThat(meterRegistry.counter("novapay.payments.failed").count()).isEqualTo(1);
+        assertThat(meterRegistry.counter("novapay.payments.completed").count()).isZero();
     }
 
     @Test

@@ -1,0 +1,122 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Audit evidence dashboard wireframe. Shows evidence requirements and known sources/limitations; it is not connected to a centralized audit data source.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Release evidence checklist",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 10
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Release evidence to retain\n\n- Source repository and commit SHA\n- GitHub Actions workflow run ID and result\n- Maven test and integration-test results\n- SBOM artifact and vulnerability scan report\n- ZAP/API security test result\n- OPA policy result\n- SonarQube analysis / quality gate result\n- Immutable container image digest\n- Cosign signature verification result\n- SLSA provenance artifact\n- Deployment and rollback event records"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Traceability record fields",
+      "type": "text",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 10
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Required traceability fields\n\n| Field | Purpose |\n|---|---|\n| Commit SHA | Source identity |\n| Workflow run ID | CI execution reference |\n| Image digest | Immutable artifact identity |\n| Build timestamp | Build chronology |\n| Scan/policy result | Quality and security evidence |\n| Approver / approval event | Authorization evidence, when applicable |\n| Deployment timestamp | Release chronology |\n| Rollback event | Recovery traceability |\n\nRetain links to the original system records; do not rely on dashboard screenshots alone."
+      }
+    },
+    {
+      "id": 3,
+      "title": "Evidence system status",
+      "type": "text",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Current evidence sources\n\n- GitHub Actions: CI workflow records and artifacts\n- GHCR: published image and digest\n- Cosign: signature verification evidence\n- SLSA: provenance artifact\n- SonarQube: analysis and quality gate\n- AWS deployment EC2: Kubernetes and monitoring configuration\n\nDashboard ingestion and centralized evidence retention are not yet implemented."
+      }
+    },
+    {
+      "id": 4,
+      "title": "Governance limitations",
+      "type": "text",
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Explicit limitations\n\n- Protected licence-review approval remains deferred.\n- Kubernetes production admission enforcement is not implemented.\n- This dashboard is not a compliance certification or attestation.\n- Access controls, retention periods and evidence immutability must be defined before production audit use.\n- Do not display secrets, credentials or personal data in evidence panels."
+      }
+    }
+  ],
+  "refresh": "15m",
+  "schemaVersion": 39,
+  "tags": [
+    "novapay",
+    "day10",
+    "observability"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        " \u0cad": null
+      }
+    ]
+  },
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "NovaPay \u2014 Regulatory and Audit Evidence",
+  "uid": "novapay-regulatory-audit",
+  "version": 1,
+  "weekStart": ""
+}

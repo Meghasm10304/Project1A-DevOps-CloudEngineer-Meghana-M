@@ -19,6 +19,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -34,30 +36,53 @@ public class PaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
+    private final MeterRegistry meterRegistry;
+    private final Timer paymentCreationTimer;
+
     private static final Sort HISTORY_SORT =
             Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id"));
 
     private final PaymentRepository paymentRepository;
 
-    public PaymentService(PaymentRepository paymentRepository) {
+    public PaymentService(PaymentRepository paymentRepository, MeterRegistry meterRegistry) {
         this.paymentRepository = paymentRepository;
+        this.meterRegistry = meterRegistry;
+        this.paymentCreationTimer = Timer.builder("novapay.payment.creation.duration")
+                .description("Time spent processing payment creation attempts")
+                .register(meterRegistry);
     }
 
     @Transactional
     public PaymentResponse createPayment(CreatePaymentRequest request) {
-        if (request.senderAccount().equalsIgnoreCase(request.receiverAccount())) {
-            throw new InvalidPaymentException("senderAccount and receiverAccount must be different");
-        }
-        validateCurrency(request.currency());
-        BigDecimal amount = normalizeAmount(request.amount());
+        return paymentCreationTimer.record(() -> {
+            meterRegistry.counter("novapay.payment.attempts",
+                    "outcome", "attempted").increment();
 
-        Payment payment = new Payment(request.senderAccount(), request.receiverAccount(),
-                amount, request.currency());
-        Payment saved = paymentRepository.save(payment);
+            try {
+                if (request.senderAccount().equalsIgnoreCase(request.receiverAccount())) {
+                    throw new InvalidPaymentException(
+                            "senderAccount and receiverAccount must be different");
+                }
 
-        log.info("Payment created id={} status={} currency={}",
-                saved.getId(), saved.getStatus(), saved.getCurrency());
-        return PaymentResponse.from(saved);
+                validateCurrency(request.currency());
+                BigDecimal amount = normalizeAmount(request.amount());
+
+                Payment payment = new Payment(request.senderAccount(), request.receiverAccount(),
+                        amount, request.currency());
+                Payment saved = paymentRepository.save(payment);
+
+                meterRegistry.counter("novapay.payments.created",
+                        "status", "pending").increment();
+
+                log.info("Payment created id={} status={} currency={}",
+                        saved.getId(), saved.getStatus(), saved.getCurrency());
+
+                return PaymentResponse.from(saved);
+            } catch (RuntimeException ex) {
+                meterRegistry.counter("novapay.payment.creation.errors").increment();
+                throw ex;
+            }
+        });
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +129,12 @@ public class PaymentService {
         payment.setStatus(target);
         payment.setFailureReason(target == PaymentStatus.FAILED ? reason : null);
         Payment saved = paymentRepository.save(payment);
+
+        if (target == PaymentStatus.COMPLETED) {
+            meterRegistry.counter("novapay.payments.completed").increment();
+        } else if (target == PaymentStatus.FAILED) {
+            meterRegistry.counter("novapay.payments.failed").increment();
+        }
 
         log.info("Payment status updated id={} {} -> {}", paymentId, current, target);
         return PaymentResponse.from(saved);
