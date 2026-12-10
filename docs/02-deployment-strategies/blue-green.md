@@ -23,7 +23,7 @@ The environments are separate demonstrations. Their capabilities and evidence mu
 | Weighted traffic routing | Not implemented | Manual 90/10 routing tested |
 | Manual Blue rollback | Tested | Tested |
 | Automated rollback | Not implemented | Not implemented |
-| Different application releases in Blue and Green | Not demonstrated | Not demonstrated; both use the same image digest |
+| Different application releases in Blue and Green | Different tags used; distinct source versions not established | Implemented and validated using different immutable GHCR image digests; Green canary-v2 release identity verified |
 | Multi-node high availability | Not implemented | Not implemented |
 
 ## 3. Architecture
@@ -60,9 +60,14 @@ Components:
 
 Istio routes ingress traffic to the Blue and Green subsets according to the configured VirtualService weights.
 
-Both application Deployments currently use the same immutable GHCR image digest. Their `APP_ENVIRONMENT` values distinguish the responses for routing validation.
+The AWS implementation used different immutable GHCR image digests for Blue and Green:
 
-This proves traffic distribution between two deployment subsets, but does not prove a rollout between two different application versions.
+- Blue: `d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4`
+- Green: `e550888410fe37ce9e4ebf7ce051dd47255709366f653065f492bbed494a4244`
+
+The Green release was identified as `canary-v2`, associated with commit `0dad438c3808107a0749b28f8f9f1285048865be`. The deployment's release identity and application readiness were verified.
+
+This demonstrates traffic distribution between two distinct application image releases. It does not demonstrate automated promotion or automated rollback.
 
 ## 4. Preconditions
 
@@ -196,7 +201,7 @@ The separate AWS implementation verified:
 
 The observed 88/12 distribution is consistent with probabilistic routing at configured 90/10 weights. A finite sample is not expected to match the configured weights exactly.
 
-Both AWS colours used the same immutable GHCR digest. Therefore, this test validates routing and session continuity, not a release upgrade between two different application versions.
+The AWS Blue and Green colours used different immutable GHCR image digests. The Green `canary-v2` release identity was verified through application information and readiness checks. This validates routing and session continuity across distinct application image releases; it does not establish automated promotion or sustained-load availability.
 
 ## 11. Current limitations
 
@@ -204,7 +209,7 @@ The following capabilities remain outstanding:
 
 - Automated Blue-Green deployment orchestration.
 - Automated health-based rollback.
-- Validation with two different application image digests.
+- Automated promotion between different application image releases.
 - Sustained-load and statistically meaningful availability testing.
 - Measured graceful draining of long-running payment requests.
 - Multi-node Kubernetes resilience.
@@ -227,7 +232,7 @@ The current AWS environment is a single-node demonstration cluster using K3s loc
 - [x] Istio Gateway and weighted routing configured.
 - [x] AWS 90/10 traffic distribution sampled.
 - [x] AWS manual Blue-only rollback tested.
-- [ ] Different application releases validated across colours.
+- [x] Different immutable application image releases validated across AWS colours.
 - [ ] Automated rollback implemented and tested.
 - [ ] Sustained-load zero-interruption validation completed.
 - [ ] Production multi-node resilience validated.

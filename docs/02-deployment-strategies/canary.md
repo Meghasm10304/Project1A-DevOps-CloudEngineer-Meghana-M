@@ -22,7 +22,7 @@ The current AWS implementation demonstrates manually configured weighted traffic
 | Automated traffic progression | Not implemented | Not implemented |
 | Automated metric-based rollback | Not implemented | Not implemented |
 | Prometheus/Grafana SLO integration | Not implemented | Not implemented |
-| Different application versions in both colours | Not demonstrated | Not demonstrated; same image digest |
+| Different application versions in both colours | Different tags used; distinct source versions not established | Different immutable image digests deployed; Green canary-v2 release identity verified |
 
 ## 3. AWS implementation architecture
 
@@ -48,9 +48,14 @@ The VirtualService distributes ingress traffic between the two subsets.
 | Blue | 90% |
 | Green | 10% |
 
-Both application colours currently use the same immutable GHCR image digest. The environment identifier distinguishes their responses.
+The AWS colours used different immutable GHCR image digests:
 
-This validates Istio traffic splitting but does not validate the behaviour of a new application release.
+- Blue: `d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4`
+- Green: `e550888410fe37ce9e4ebf7ce051dd47255709366f653065f492bbed494a4244`
+
+The Green release was identified as `canary-v2`, associated with commit `0dad438c3808107a0749b28f8f9f1285048865be`.
+
+This validates Istio traffic splitting between distinct application image releases. Automated canary progression and metrics-driven promotion remain unimplemented.
 
 ## 4. Target canary progression
 
@@ -223,7 +228,7 @@ Relevant files include:
 
 The following items remain future implementation work:
 
-- Deploy two different application image digests.
+- Automate canary progression between application image digests.
 - Implement automated canary progression.
 - Integrate Prometheus/Grafana metrics.
 - Configure explicit automated promotion thresholds.
@@ -244,7 +249,7 @@ The following items remain future implementation work:
 - [x] 100-request traffic sample completed with zero failures.
 - [x] Manual Blue-only rollback verified.
 - [x] Final 90/10 configuration restored.
-- [ ] Different application releases tested.
+- [x] Different immutable application image releases deployed and release identity verified.
 - [ ] Automated canary progression implemented.
 - [ ] Metrics-driven promotion implemented.
 - [ ] Automated rollback implemented.
