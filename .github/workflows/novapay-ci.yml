@@ -144,8 +144,8 @@ jobs:
           exit 1
       - name: Verify application health
         run: |
-          curl -fsS http://localhost:8080/actuator/health/readiness
-          curl -fsS http://localhost:8080/actuator/info
+          curl -fsS http://localhost:8081/actuator/health/readiness
+          curl -fsS http://localhost:8081/actuator/info
       - name: Test authenticated payment API
         env:
           NOVAPAY_DAST_CLIENT_SECRET: ${{ secrets.NOVAPAY_DAST_CLIENT_SECRET }}

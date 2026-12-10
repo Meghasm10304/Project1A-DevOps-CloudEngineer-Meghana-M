@@ -34,7 +34,7 @@ EXPOSE 8080
 
 # Readiness includes the database, so the container only becomes "healthy" when it can serve traffic.
 HEALTHCHECK --interval=15s --timeout=3s --start-period=45s --retries=3 \
-    CMD wget -q -O /dev/null "http://127.0.0.1:${SERVER_PORT:-8080}/actuator/health/readiness" || exit 1
+    CMD wget -q -O /dev/null "http://127.0.0.1:8081/actuator/health/readiness" || exit 1
 
 # exec => the JVM is PID 1 and receives SIGTERM, enabling graceful shutdown
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/novapay.jar"]
