@@ -54,6 +54,8 @@ server:
           secure: ${SESSION_COOKIE_SECURE:false}
           same-site: lax
 management:
+  server:
+    port: 8081
   endpoints:
     web:
       exposure:

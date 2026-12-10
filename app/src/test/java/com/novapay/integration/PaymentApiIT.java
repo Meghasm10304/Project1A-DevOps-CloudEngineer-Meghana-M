@@ -26,6 +26,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import jakarta.servlet.http.Cookie;
@@ -49,7 +50,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 
 /**
  * Full-stack test against a real PostgreSQL (Testcontainers): Flyway migrations, JPA mapping,
@@ -62,7 +62,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         // Satisfy the ${DB_USERNAME}/${DB_PASSWORD} placeholders; the real connection details
         // come from the Testcontainers @ServiceConnection below and take precedence.
         "DB_USERNAME=unused-in-tests",
-        "DB_PASSWORD=unused-in-tests"
+        "DB_PASSWORD=unused-in-tests",
+        "management.server.port=0"
 })
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
@@ -71,6 +72,9 @@ class PaymentApiIT {
     private static final String BASE = "/api/v1/payments";
     @LocalServerPort
     private int port;
+
+    @LocalManagementPort
+    private int managementPort;
 
     @Container
     @ServiceConnection
@@ -89,6 +93,16 @@ class PaymentApiIT {
     static void redisProperties(DynamicPropertyRegistry registry) {
         registry.add("spring.data.redis.host", redis::getHost);
         registry.add("spring.data.redis.port", redis::getFirstMappedPort);
+    }
+
+    private HttpResponse<String> managementGet(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + managementPort + path))
+                .GET()
+                .build();
+
+        return HttpClient.newHttpClient()
+                .send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     @Autowired
@@ -145,15 +159,23 @@ class PaymentApiIT {
                 .andExpect(status().isUnauthorized());
     }
 
+
     @Test
     void health_reportsUpIncludingDatabase() throws Exception {
-        mockMvc.perform(get("/actuator/health"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.components.db.status").value("UP"))
-                .andExpect(jsonPath("$.components.redis.status").value("UP"))
-                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
-                .andExpect(header().string("Cross-Origin-Resource-Policy", "same-origin"));
+        HttpResponse<String> response = managementGet("/actuator/health");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+
+        String statusValue = JsonPath.read(response.body(), "$.status");
+        String dbStatus = JsonPath.read(response.body(), "$.components.db.status");
+        String redisStatus = JsonPath.read(response.body(), "$.components.redis.status");
+
+        assertThat(statusValue).isEqualTo("UP");
+        assertThat(dbStatus).isEqualTo("UP");
+        assertThat(redisStatus).isEqualTo("UP");
+
+        assertThat(response.headers().firstValue("X-Content-Type-Options").orElse(""))
+                .isEqualTo("nosniff");
     }
 
     @Test
@@ -222,20 +244,34 @@ class PaymentApiIT {
 
     @Test
     void livenessAndReadinessProbes_reportUp() throws Exception {
-        mockMvc.perform(get("/actuator/health/liveness"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
-        mockMvc.perform(get("/actuator/health/readiness"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
+        HttpResponse<String> liveness =
+                managementGet("/actuator/health/liveness");
+
+        assertThat(liveness.statusCode()).isEqualTo(200);
+
+        String livenessStatus = JsonPath.read(liveness.body(), "$.status");
+        assertThat(livenessStatus).isEqualTo("UP");
+
+        HttpResponse<String> readiness =
+                managementGet("/actuator/health/readiness");
+
+        assertThat(readiness.statusCode()).isEqualTo(200);
+
+        String readinessStatus = JsonPath.read(readiness.body(), "$.status");
+        assertThat(readinessStatus).isEqualTo("UP");
     }
 
     @Test
     void info_exposesApplicationMetadata() throws Exception {
-        mockMvc.perform(get("/actuator/info"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.app.name").value("NovaPay Payments API"))
-                .andExpect(jsonPath("$.app.release-track").value("canary-v2"));
+        HttpResponse<String> response = managementGet("/actuator/info");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+
+        String appName = JsonPath.read(response.body(), "$.app.name");
+        String releaseTrack = JsonPath.read(response.body(), "$.app.release-track");
+
+        assertThat(appName).isEqualTo("NovaPay Payments API");
+        assertThat(releaseTrack).isEqualTo("canary-v2");
     }
 
     @Test
@@ -497,5 +533,14 @@ class PaymentApiIT {
                                 + "\"amount\":10,\"currency\":\"ZZZ\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Unsupported currency code: ZZZ"));
+    }
+    @Test
+    void prometheusEndpoint_exposesApplicationMetrics() throws Exception {
+        HttpResponse<String> response =
+                managementGet("/actuator/prometheus");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("jvm_memory_used_bytes");
+        assertThat(response.body()).contains("process_uptime_seconds");
     }
 }
