@@ -1,0 +1,443 @@
+apiVersion: v1
+items:
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"prometheus","namespace":"monitoring"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"prometheus"}},"strategy":{"type":"Recreate"},"template":{"metadata":{"labels":{"app":"prometheus"}},"spec":{"containers":[{"args":["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=3d","--web.enable-lifecycle"],"image":"prom/prometheus:v3.5.0","livenessProbe":{"httpGet":{"path":"/-/healthy","port":9090},"initialDelaySeconds":30,"periodSeconds":20},"name":"prometheus","ports":[{"containerPort":9090,"name":"web"}],"readinessProbe":{"httpGet":{"path":"/-/ready","port":9090},"initialDelaySeconds":10,"periodSeconds":10},"resources":{"limits":{"cpu":"300m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"256Mi"}},"volumeMounts":[{"mountPath":"/etc/prometheus","name":"config"},{"mountPath":"/etc/prometheus/rules","name":"rules"},{"mountPath":"/prometheus","name":"data"}]}],"securityContext":{"fsGroup":65534,"runAsGroup":65534,"runAsUser":65534},"serviceAccountName":"prometheus","volumes":[{"configMap":{"name":"prometheus-config"},"name":"config"},{"configMap":{"name":"prometheus-rules"},"name":"rules"},{"name":"data","persistentVolumeClaim":{"claimName":"prometheus-data"}}]}}}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    generation: 1
+    name: prometheus
+    namespace: monitoring
+    resourceVersion: "72373"
+    uid: 756576fa-37b2-4431-a680-e53c6bdba145
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: prometheus
+    strategy:
+      type: Recreate
+    template:
+      metadata:
+        labels:
+          app: prometheus
+      spec:
+        containers:
+        - args:
+          - --config.file=/etc/prometheus/prometheus.yml
+          - --storage.tsdb.path=/prometheus
+          - --storage.tsdb.retention.time=3d
+          - --web.enable-lifecycle
+          image: prom/prometheus:v3.5.0
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /-/healthy
+              port: 9090
+              scheme: HTTP
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            successThreshold: 1
+            timeoutSeconds: 1
+          name: prometheus
+          ports:
+          - containerPort: 9090
+            name: web
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /-/ready
+              port: 9090
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          resources:
+            limits:
+              cpu: 300m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /etc/prometheus
+            name: config
+          - mountPath: /etc/prometheus/rules
+            name: rules
+          - mountPath: /prometheus
+            name: data
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext:
+          fsGroup: 65534
+          runAsGroup: 65534
+          runAsUser: 65534
+        serviceAccount: prometheus
+        serviceAccountName: prometheus
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - configMap:
+            defaultMode: 420
+            name: prometheus-config
+          name: config
+        - configMap:
+            defaultMode: 420
+            name: prometheus-rules
+          name: rules
+        - name: data
+          persistentVolumeClaim:
+            claimName: prometheus-data
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T05:48:45Z"
+      lastUpdateTime: "2026-12-10T05:48:45Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T05:48:23Z"
+      lastUpdateTime: "2026-12-10T05:48:45Z"
+      message: ReplicaSet "prometheus-87b6d7999" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "2"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"alertmanager","namespace":"monitoring"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"alertmanager"}},"template":{"metadata":{"labels":{"app":"alertmanager"}},"spec":{"containers":[{"args":["--config.file=/etc/alertmanager/alertmanager.yml","--storage.path=/alertmanager"],"image":"prom/alertmanager:v0.28.1","name":"alertmanager","ports":[{"containerPort":9093,"name":"web"}],"readinessProbe":{"httpGet":{"path":"/-/ready","port":9093},"initialDelaySeconds":5,"periodSeconds":10},"resources":{"limits":{"cpu":"100m","memory":"128Mi"},"requests":{"cpu":"25m","memory":"64Mi"}},"volumeMounts":[{"mountPath":"/etc/alertmanager","name":"config"}]}],"volumes":[{"configMap":{"name":"alertmanager-config"},"name":"config"}]}}}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    generation: 2
+    name: alertmanager
+    namespace: monitoring
+    resourceVersion: "73667"
+    uid: 353b6d17-97cc-4c6c-a156-150ccbae802e
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: alertmanager
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        labels:
+          app: alertmanager
+      spec:
+        containers:
+        - args:
+          - --config.file=/etc/alertmanager/alertmanager.yml
+          - --storage.path=/alertmanager
+          image: prom/alertmanager:v0.28.1
+          imagePullPolicy: IfNotPresent
+          name: alertmanager
+          ports:
+          - containerPort: 9093
+            name: web
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /-/ready
+              port: 9093
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 64Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /etc/alertmanager/secrets
+            name: rollback-token
+            readOnly: true
+          - mountPath: /etc/alertmanager
+            name: config
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - name: rollback-token
+          secret:
+            defaultMode: 420
+            secretName: rollback-webhook-token
+        - configMap:
+            defaultMode: 420
+            name: alertmanager-config
+          name: config
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T05:48:40Z"
+      lastUpdateTime: "2026-12-10T05:48:40Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T05:48:23Z"
+      lastUpdateTime: "2026-12-10T06:01:31Z"
+      message: ReplicaSet "alertmanager-77dc8c8485" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 2
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "1"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"kube-state-metrics","namespace":"monitoring"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"kube-state-metrics"}},"template":{"metadata":{"labels":{"app":"kube-state-metrics"}},"spec":{"containers":[{"args":["--namespaces=novapay-demo","--resources=pods,deployments,replicasets"],"image":"registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.15.0","livenessProbe":{"initialDelaySeconds":15,"periodSeconds":20,"tcpSocket":{"port":8080}},"name":"kube-state-metrics","ports":[{"containerPort":8080,"name":"metrics"}],"readinessProbe":{"initialDelaySeconds":5,"periodSeconds":10,"tcpSocket":{"port":8080}},"resources":{"limits":{"cpu":"100m","memory":"128Mi"},"requests":{"cpu":"25m","memory":"64Mi"}}}],"serviceAccountName":"kube-state-metrics"}}}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    generation: 1
+    name: kube-state-metrics
+    namespace: monitoring
+    resourceVersion: "72354"
+    uid: 262a3613-d42a-41b5-ae91-a1b5cb279e79
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: kube-state-metrics
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        labels:
+          app: kube-state-metrics
+      spec:
+        containers:
+        - args:
+          - --namespaces=novapay-demo
+          - --resources=pods,deployments,replicasets
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.15.0
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            successThreshold: 1
+            tcpSocket:
+              port: 8080
+            timeoutSeconds: 1
+          name: kube-state-metrics
+          ports:
+          - containerPort: 8080
+            name: metrics
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            successThreshold: 1
+            tcpSocket:
+              port: 8080
+            timeoutSeconds: 1
+          resources:
+            limits:
+              cpu: 100m
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 64Mi
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        serviceAccount: kube-state-metrics
+        serviceAccountName: kube-state-metrics
+        terminationGracePeriodSeconds: 30
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T05:48:36Z"
+      lastUpdateTime: "2026-12-10T05:48:36Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T05:48:23Z"
+      lastUpdateTime: "2026-12-10T05:48:36Z"
+      message: ReplicaSet "kube-state-metrics-696549974f" has successfully progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 1
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+- apiVersion: apps/v1
+  kind: Deployment
+  metadata:
+    annotations:
+      deployment.kubernetes.io/revision: "5"
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"name":"novapay-rollback-controller","namespace":"monitoring"},"spec":{"replicas":1,"selector":{"matchLabels":{"app":"novapay-rollback-controller"}},"template":{"metadata":{"labels":{"app":"novapay-rollback-controller"}},"spec":{"automountServiceAccountToken":true,"containers":[{"command":["python","-u","/app/controller.py"],"env":[{"name":"DRY_RUN","value":"true"},{"name":"WEBHOOK_TOKEN","valueFrom":{"secretKeyRef":{"key":"token","name":"rollback-webhook-token"}}}],"image":"python:3.12-slim","imagePullPolicy":"IfNotPresent","livenessProbe":{"httpGet":{"path":"/health","port":8080},"initialDelaySeconds":10,"periodSeconds":20},"name":"controller","ports":[{"containerPort":8080,"name":"http"}],"readinessProbe":{"httpGet":{"path":"/health","port":8080},"initialDelaySeconds":3,"periodSeconds":10},"resources":{"limits":{"cpu":"150m","memory":"128Mi"},"requests":{"cpu":"25m","memory":"48Mi"}},"securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsNonRoot":true,"runAsUser":10001},"volumeMounts":[{"mountPath":"/app","name":"controller-source","readOnly":true}]}],"serviceAccountName":"novapay-rollback-controller","volumes":[{"configMap":{"name":"novapay-rollback-controller-source"},"name":"controller-source"}]}}}}
+    creationTimestamp: "2026-12-10T05:55:35Z"
+    generation: 5
+    name: novapay-rollback-controller
+    namespace: monitoring
+    resourceVersion: "74441"
+    uid: 3e50edb1-c952-4705-8b56-f00c834576ce
+  spec:
+    progressDeadlineSeconds: 600
+    replicas: 1
+    revisionHistoryLimit: 10
+    selector:
+      matchLabels:
+        app: novapay-rollback-controller
+    strategy:
+      rollingUpdate:
+        maxSurge: 25%
+        maxUnavailable: 25%
+      type: RollingUpdate
+    template:
+      metadata:
+        annotations:
+          kubectl.kubernetes.io/restartedAt: "2026-12-10T05:59:59Z"
+        labels:
+          app: novapay-rollback-controller
+      spec:
+        automountServiceAccountToken: true
+        containers:
+        - command:
+          - python
+          - -u
+          - /app/controller.py
+          env:
+          - name: DRY_RUN
+            value: "true"
+          - name: WEBHOOK_TOKEN
+            valueFrom:
+              secretKeyRef:
+                key: token
+                name: rollback-webhook-token
+          image: python:3.12-slim
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: 8080
+              scheme: HTTP
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            successThreshold: 1
+            timeoutSeconds: 1
+          name: controller
+          ports:
+          - containerPort: 8080
+            name: http
+            protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: 8080
+              scheme: HTTP
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            successThreshold: 1
+            timeoutSeconds: 1
+          resources:
+            limits:
+              cpu: 150m
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 48Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts:
+          - mountPath: /app
+            name: controller-source
+            readOnly: true
+        dnsPolicy: ClusterFirst
+        restartPolicy: Always
+        schedulerName: default-scheduler
+        securityContext: {}
+        serviceAccount: novapay-rollback-controller
+        serviceAccountName: novapay-rollback-controller
+        terminationGracePeriodSeconds: 30
+        volumes:
+        - configMap:
+            defaultMode: 420
+            name: novapay-rollback-controller-source
+          name: controller-source
+  status:
+    availableReplicas: 1
+    conditions:
+    - lastTransitionTime: "2026-12-10T05:55:52Z"
+      lastUpdateTime: "2026-12-10T05:55:52Z"
+      message: Deployment has minimum availability.
+      reason: MinimumReplicasAvailable
+      status: "True"
+      type: Available
+    - lastTransitionTime: "2026-12-10T05:55:35Z"
+      lastUpdateTime: "2026-12-10T06:11:17Z"
+      message: ReplicaSet "novapay-rollback-controller-6dbbfc9f65" has successfully
+        progressed.
+      reason: NewReplicaSetAvailable
+      status: "True"
+      type: Progressing
+    observedGeneration: 5
+    readyReplicas: 1
+    replicas: 1
+    terminatingReplicas: 0
+    updatedReplicas: 1
+kind: List
+metadata:
+  resourceVersion: ""

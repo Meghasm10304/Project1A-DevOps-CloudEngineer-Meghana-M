@@ -11,7 +11,7 @@ It covers:
 - Alerting, incident correlation, rollback execution, and verification.
 - Post-rollback customer-impact assessment and postmortem requirements.
 
-**Implementation status:** This is the rollback design and alert-rule example deliverable. Prometheus, Alertmanager, kube-state-metrics, and a production rollback controller are not asserted to be deployed by this document. The AWS K3s demonstration has validated manual Istio traffic rollback; automated rollback remains a future implementation item.
+**Implementation status:** The rollback design and reference alert rules are documented here. A separate AWS K3s demonstration now deploys Prometheus, Alertmanager, kube-state-metrics, and a scoped Python rollback controller. A controlled synthetic Alertmanager webhook test successfully caused the controller to route Istio traffic to Blue 100% / Green 0%. The controller was restored to `DRY_RUN=true` and the normal 90/10 routing was restored after the test. The synthetic alert was injected directly into Alertmanager; a Prometheus-generated alert traversing the complete signal chain has not yet been demonstrated. See `docs/06-aws-deployment/monitoring-and-automated-rollback.md`.
 
 ## 2. Operating principles
 
@@ -175,10 +175,14 @@ Application rollback does not imply database rollback. Use expand-and-contract m
 | Manual traffic rollback to stable Blue release | Demonstrated and evidenced |
 | Kubernetes application health probes | Present in application deployment manifests |
 | Redis-backed session continuity demonstration | Validated in the AWS demo |
-| Prometheus server and scrape configuration | Not yet deployed/validated |
-| Prometheus metrics instrumentation for NovaPay business outcomes | Not yet implemented/validated |
-| kube-state-metrics and Alertmanager deployment | Not yet deployed/validated |
-| Automated alert-to-rollback controller | Not implemented |
+| Prometheus server and scrape configuration | Deployed on AWS K3s; configured targets verified healthy |
+| Live Prometheus alert rules | Four demonstration rules loaded and inspected |
+| Prometheus metrics instrumentation for NovaPay business outcomes | Not implemented |
+| kube-state-metrics and Alertmanager deployment | Deployed and validated in the AWS demonstration |
+| Alertmanager-to-controller webhook | Validated using a synthetic alert submitted directly to Alertmanager |
+| Controller-driven Istio rollback | Live Blue 100% / Green 0% routing change demonstrated |
+| Prometheus-generated alert through the complete rollback signal chain | Not yet demonstrated |
+| Controller final operating mode | `DRY_RUN=true` after the controlled test |
 | Production SLO baselines and approved thresholds | Require measurement and approval |
 | High-availability monitoring and deployment control | Not implemented in the single-node K3s demonstration |
 
@@ -191,3 +195,22 @@ The alert files in this deliverable are examples to be reviewed and adapted. The
 - `docs/04-database-migration/expand-and-contract.md`
 - `monitoring/prometheus/novapay-rollback-alerts.yaml`
 - `monitoring/alertmanager/alertmanager-routing.example.yaml`
+
+
+## 12. AWS live implementation evidence
+
+The AWS implementation and controlled rollback test are documented in
+`docs/06-aws-deployment/monitoring-and-automated-rollback.md`.
+
+The exported live Kubernetes configuration is retained under
+`evidence/day8-aws-monitoring/live-config/`.
+
+The controller's live routing test used a synthetic alert submitted
+directly to Alertmanager. It demonstrated the webhook, authentication,
+Blue availability guard, Kubernetes API patch, and resulting Istio
+routing change. It did not demonstrate a Prometheus-generated alert
+triggering the complete chain.
+
+The controller was returned to `DRY_RUN=true` after the test. Production
+SLO baselines, business metrics, Grafana dashboards, multi-node
+resilience, and production-grade high availability remain outstanding.

@@ -3,7 +3,7 @@
 **Review date:** 10 December 2026
 **Review branch:** `main`
 **Baseline branch:** `main`
-**Scope:** Days 1–8. Later project days are intentionally outside this review.
+**Scope:** Days 1–9. Later project days are intentionally outside this review.
 
 This tracker separates design/documentation, implementation, validation and retained evidence. A design item is not marked implemented merely because its target-state specification exists.
 
@@ -20,7 +20,8 @@ This tracker separates design/documentation, implementation, validation and reta
 | Day 6 | D4 — Database migration | Strategy documented; expand migration and bidirectional compatibility tests validated locally | Expand-contract strategy and V1–V3 migration work are present. Local Testcontainers validation passed 54 unit tests and 18 integration tests across the targeted PaymentApiIT and DatabaseMigrationIT runs. Flyway successfully applied V1–V3; compatibility tests cover legacy failure_reason and modern failure_details inserts and updates. Illustrative large-table backfill, 100M+ row performance testing, independent live-version rollout and end-to-end production rollback are not validated. |
 | Day 7 | D5 — Environment promotion | Four AWS K3s application environments deployed; manifests and promotion strategy documented; promotion remains manual | Dev, Staging, Preprod and Prod namespaces and API workloads are deployed on AWS K3s. Namespace quotas, LimitRanges, deployer ServiceAccounts, scoped RBAC and ConfigMaps are implemented. Separate PostgreSQL databases and Redis session namespaces are configured on shared data services. Reproducible manifests are maintained under `k8s/aws/environments/`. YAML resource counts and configuration example validated. CI/CD-driven promotion, protected environment approvals, Vault/AWS Secrets Manager integration, automated rollback and production-grade HA are not implemented. |
 
-| Day 8 | D6 — Rollback specification | Rollback trigger taxonomy, execution workflow and alert configuration examples documented; live monitoring and automated rollback not deployed | Category A immediate, Category B escalated and Category C manual triggers are specified. The eight-step rollback workflow, error-budget burn-rate calculation, incident correlation and post-rollback verification are documented in `docs/06-rollback-specification/rollback-specification.md`. Prometheus alert-rule examples and Alertmanager routing template are maintained under `monitoring/`. YAML syntax and required document sections validated. Prometheus/Alertmanager deployment, metrics instrumentation, production SLO baselines and automated rollback remain outstanding. |
+| Day 8 | D6 — Rollback specification and live rollback demonstration | Specification implemented; AWS monitoring stack deployed; controller-driven Istio rollback demonstrated | Prometheus, Alertmanager, kube-state-metrics and a scoped Python rollback controller are deployed on AWS K3s. Four live Prometheus rules are loaded. A controlled synthetic alert submitted directly to Alertmanager triggered the controller, which verified Blue availability and changed Istio routing from 90/10 to 100/0. Routing was restored to 90/10 and the controller returned to `DRY_RUN=true`. Live configuration exports and implementation documentation are retained. A Prometheus-generated alert traversing the complete signal chain, Grafana dashboards, business metrics, approved production SLOs and high availability remain outstanding. |
+| Day 9 | D7 — Runbook and incident response playbook | Documentation reviewed, committed and pushed to GitHub | `runbooks/deployment-runbook.md` contains an eight-item pre-deployment checklist, execution procedure with decision gates, post-deployment verification and rollback guidance. `runbooks/incident-playbook.md` defines four severity levels, response targets, a seven-step incident workflow, escalation guidance and a postmortem template. `runbooks/communication-templates.md` provides stage-based templates for technical, business and regulatory/legal/privacy audiences, with severity-specific communication guidance. Assessment references reviewed. Commits `04f50d1` and `5fce579` are published on `origin/main`. |
 
 ## Deliverable status
 
@@ -62,7 +63,16 @@ This tracker separates design/documentation, implementation, validation and reta
 - **Reliability:** Error-budget burn-rate formula, illustrative 99.9% SLO example, SLO-based rollback policy and incident-correlation dimensions documented.
 - **Alerting examples:** Prometheus rollback alert rules and Alertmanager routing template added under `monitoring/`.
 - **Validation:** Required specification sections and alert names checked; both YAML files parsed successfully with Python YAML.
-- **Gaps:** Prometheus, Alertmanager and kube-state-metrics are not deployed or validated. NovaPay custom payment metrics are not yet instrumented. Alert expressions require validation against actual scraped metric names and labels. Production SLO baselines, alert receivers and automated alert-to-rollback execution remain outstanding.
+- **Live implementation:** Prometheus, Alertmanager and kube-state-metrics are deployed on AWS K3s. Four live demonstration rules loaded successfully and configured scrape targets were verified healthy. The Alertmanager webhook, authenticated controller, Blue availability guard and live Istio VirtualService patch were validated using a synthetic alert submitted directly to Alertmanager. The controller changed routing to Blue 100% / Green 0%; the normal 90/10 routing was restored and the controller returned to `DRY_RUN=true`. Details and exported configuration are in `docs/06-aws-deployment/monitoring-and-automated-rollback.md` and `evidence/day8-aws-monitoring/`.
+- **Gaps:** A Prometheus-generated alert traversing the complete alert-to-rollback chain has not yet been demonstrated. NovaPay payment business metrics, measured and approved production SLO baselines, Grafana dashboards, high-availability monitoring, multi-node resilience and sustained-load rollback validation remain outstanding.
+
+### D7 — Runbook and Incident Response Playbook
+- **Deployment runbook:** Eight pre-deployment checks with evidence and pass conditions, a step-by-step deployment procedure with decision gates, post-deployment expected outcomes, and rollback instructions are documented in `runbooks/deployment-runbook.md`.
+- **Incident playbook:** Four severity levels (SEV-1 through SEV-4), proposed internal acknowledgement/update targets, roles, escalation guidance and a seven-step incident response workflow are documented in `runbooks/incident-playbook.md`.
+- **Communication:** Stage-based templates for technical, business and regulatory/legal/privacy audiences, with severity-specific cadence and content guidance, are documented in `runbooks/communication-templates.md`.
+- **Postmortem:** A reusable incident postmortem report template and closure criteria are included in the incident playbook.
+- **Validation and publication:** The deliverables were reviewed against the Day 9 assessment requirements and supporting references. The two required commits, `04f50d1` and `5fce579`, were pushed successfully to `origin/main`. Response targets are proposed internal project targets, not statutory or regulatory deadlines.
+- **Remaining limitations:** The runbooks describe the implemented single-node AWS demonstration and do not claim production-grade high availability, multi-node resilience or unimplemented automation.
 
 ## Evidence checklist
 
@@ -72,6 +82,22 @@ This tracker separates design/documentation, implementation, validation and reta
 - [x] Day 8 rollback specification and trigger taxonomy documented
 - [x] Day 8 Prometheus alert-rule examples and Alertmanager routing template created
 - [x] Day 8 alert configuration YAML syntax and required document sections validated
+- [x] Day 8 AWS Prometheus, Alertmanager and kube-state-metrics deployment recorded
+- [x] Day 8 live Prometheus rules and scrape targets validated
+- [x] Day 8 authenticated Alertmanager-to-controller webhook tested
+- [x] Day 8 controlled controller-driven Istio rollback demonstrated
+- [x] Day 8 final safe state (90/10 routing and controller DRY_RUN=true) verified
+- [x] Day 8 live Kubernetes configuration exports retained without Secret values
+- [x] Day 8 AWS monitoring and rollback implementation documented
+- [x] Day 9 deployment runbook reviewed, committed and pushed with eight-item checklist and decision gates
+- [x] Day 9 incident playbook reviewed, committed and pushed with four severity levels and seven-step workflow
+- [x] Day 9 communication templates reviewed, committed and pushed for technical, business and regulatory/legal/privacy audiences
+- [x] Day 9 postmortem report template included
+- [x] Final Day 9 assessment and source-reference review
+- [x] Commit and push Day 9 runbooks and communication templates
+- [ ] Validate a Prometheus-generated alert through the complete rollback chain
+- [ ] Deploy and validate Grafana dashboards
+- [ ] Validate NovaPay business metrics and approve production SLO baselines
 - [x] Eight-stage architecture and editable diagram source present
 - [x] Eight stage-detail specifications present
 - [x] GitHub Actions workflow present
@@ -91,4 +117,4 @@ This tracker separates design/documentation, implementation, validation and reta
 
 ## Completion rule
 
-Completion status must distinguish documented design, implemented configuration, tested behaviour and production deployment. Days 1–8 have the status and limitations recorded above; none should be described as fully production-complete solely because a design or example configuration exists. Later days remain outside this review until their deliverables are implemented and validated.
+Completion status must distinguish documented design, implemented configuration, tested behaviour and production deployment. Days 1–9 have the status and limitations recorded above; none should be described as fully production-complete solely because a design or example configuration exists. Later days remain outside this review until their deliverables are implemented and validated.

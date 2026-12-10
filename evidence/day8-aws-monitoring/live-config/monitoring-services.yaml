@@ -1,0 +1,125 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"prometheus","namespace":"monitoring"},"spec":{"ports":[{"name":"web","port":9090,"targetPort":9090}],"selector":{"app":"prometheus"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    name: prometheus
+    namespace: monitoring
+    resourceVersion: "72237"
+    uid: 2fd0e56f-cd0d-4763-92fa-606d70a19a9a
+  spec:
+    clusterIP: 10.43.124.185
+    clusterIPs:
+    - 10.43.124.185
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: web
+      port: 9090
+      protocol: TCP
+      targetPort: 9090
+    selector:
+      app: prometheus
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"alertmanager","namespace":"monitoring"},"spec":{"ports":[{"name":"web","port":9093,"targetPort":9093}],"selector":{"app":"alertmanager"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    name: alertmanager
+    namespace: monitoring
+    resourceVersion: "72252"
+    uid: c27e27d8-a1a7-4d99-8c4a-e9deb5eed1c3
+  spec:
+    clusterIP: 10.43.229.26
+    clusterIPs:
+    - 10.43.229.26
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: web
+      port: 9093
+      protocol: TCP
+      targetPort: 9093
+    selector:
+      app: alertmanager
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"kube-state-metrics","namespace":"monitoring"},"spec":{"ports":[{"name":"metrics","port":8080,"targetPort":8080}],"selector":{"app":"kube-state-metrics"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    name: kube-state-metrics
+    namespace: monitoring
+    resourceVersion: "72284"
+    uid: 999b0f47-c2be-4f72-baef-f311dddf17b9
+  spec:
+    clusterIP: 10.43.195.177
+    clusterIPs:
+    - 10.43.195.177
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: metrics
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    selector:
+      app: kube-state-metrics
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+- apiVersion: v1
+  kind: Service
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"Service","metadata":{"annotations":{},"name":"novapay-rollback-controller","namespace":"monitoring"},"spec":{"ports":[{"name":"http","port":8080,"targetPort":8080}],"selector":{"app":"novapay-rollback-controller"},"type":"ClusterIP"}}
+    creationTimestamp: "2026-12-10T05:55:35Z"
+    name: novapay-rollback-controller
+    namespace: monitoring
+    resourceVersion: "73113"
+    uid: 2023b102-ec8f-488c-b22f-26dee0a10e43
+  spec:
+    clusterIP: 10.43.168.199
+    clusterIPs:
+    - 10.43.168.199
+    internalTrafficPolicy: Cluster
+    ipFamilies:
+    - IPv4
+    ipFamilyPolicy: SingleStack
+    ports:
+    - name: http
+      port: 8080
+      protocol: TCP
+      targetPort: 8080
+    selector:
+      app: novapay-rollback-controller
+    sessionAffinity: None
+    type: ClusterIP
+  status:
+    loadBalancer: {}
+kind: List
+metadata:
+  resourceVersion: ""

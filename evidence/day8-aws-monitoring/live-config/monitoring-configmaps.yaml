@@ -1,0 +1,189 @@
+apiVersion: v1
+items:
+- apiVersion: v1
+  data:
+    prometheus.yml: |
+      global:
+        scrape_interval: 15s
+        evaluation_interval: 15s
+
+      rule_files:
+        - /etc/prometheus/rules/*.yml
+
+      alerting:
+        alertmanagers:
+          - static_configs:
+              - targets:
+                  - alertmanager.monitoring.svc.cluster.local:9093
+
+      scrape_configs:
+        - job_name: prometheus
+          static_configs:
+            - targets: ["localhost:9090"]
+
+        - job_name: novapay-istio
+          kubernetes_sd_configs:
+            - role: pod
+              namespaces:
+                names: ["novapay-demo"]
+          relabel_configs:
+            - source_labels:
+                - __meta_kubernetes_pod_annotation_prometheus_io_scrape
+              action: keep
+              regex: "true"
+            - source_labels:
+                - __meta_kubernetes_pod_annotation_prometheus_io_path
+              action: replace
+              target_label: __metrics_path__
+              regex: "(.+)"
+            - source_labels:
+                - __address__
+                - __meta_kubernetes_pod_annotation_prometheus_io_port
+              action: replace
+              regex: "([^:]+)(?::\\d+)?;(\\d+)"
+              replacement: "$1:$2"
+              target_label: __address__
+            - source_labels: [__meta_kubernetes_pod_name]
+              target_label: pod
+            - source_labels: [__meta_kubernetes_namespace]
+              target_label: namespace
+
+        - job_name: kube-state-metrics
+          static_configs:
+            - targets:
+                - kube-state-metrics.monitoring.svc.cluster.local:8080
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"prometheus.yml":"global:\n  scrape_interval: 15s\n  evaluation_interval: 15s\n\nrule_files:\n  - /etc/prometheus/rules/*.yml\n\nalerting:\n  alertmanagers:\n    - static_configs:\n        - targets:\n            - alertmanager.monitoring.svc.cluster.local:9093\n\nscrape_configs:\n  - job_name: prometheus\n    static_configs:\n      - targets: [\"localhost:9090\"]\n\n  - job_name: novapay-istio\n    kubernetes_sd_configs:\n      - role: pod\n        namespaces:\n          names: [\"novapay-demo\"]\n    relabel_configs:\n      - source_labels:\n          - __meta_kubernetes_pod_annotation_prometheus_io_scrape\n        action: keep\n        regex: \"true\"\n      - source_labels:\n          - __meta_kubernetes_pod_annotation_prometheus_io_path\n        action: replace\n        target_label: __metrics_path__\n        regex: \"(.+)\"\n      - source_labels:\n          - __address__\n          - __meta_kubernetes_pod_annotation_prometheus_io_port\n        action: replace\n        regex: \"([^:]+)(?::\\\\d+)?;(\\\\d+)\"\n        replacement: \"$1:$2\"\n        target_label: __address__\n      - source_labels: [__meta_kubernetes_pod_name]\n        target_label: pod\n      - source_labels: [__meta_kubernetes_namespace]\n        target_label: namespace\n\n  - job_name: kube-state-metrics\n    static_configs:\n      - targets:\n          - kube-state-metrics.monitoring.svc.cluster.local:8080\n"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"prometheus-config","namespace":"monitoring"}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    name: prometheus-config
+    namespace: monitoring
+    resourceVersion: "72227"
+    uid: 42fad27f-97e1-4e1f-b323-e733c3474463
+- apiVersion: v1
+  data:
+    novapay-alerts.yml: |
+      groups:
+        - name: novapay-demo-rollback
+          rules:
+            - alert: NovaPayDemoHigh5xxRate
+              expr: |
+                sum(rate(istio_requests_total{
+                  reporter="destination",
+                  destination_workload_namespace="novapay-demo",
+                  destination_workload=~"novapay-(blue|green)",
+                  response_code=~"5.."
+                }[1m]))
+                /
+                clamp_min(sum(rate(istio_requests_total{
+                  reporter="destination",
+                  destination_workload_namespace="novapay-demo",
+                  destination_workload=~"novapay-(blue|green)"
+                }[1m])), 0.001) > 0.05
+              for: 1m
+              labels:
+                severity: critical
+                category: A
+                service: novapay
+              annotations:
+                summary: "NovaPay demo 5xx rate exceeded 5%"
+                description: "More than 5% of demo payment API requests returned HTTP 5xx for one minute."
+
+            - alert: NovaPayDemoNoReadyReplicas
+              expr: |
+                kube_deployment_status_replicas_available{
+                  namespace="novapay-demo",
+                  deployment=~"novapay-(blue|green)"
+                } < 1
+              for: 30s
+              labels:
+                severity: critical
+                category: A
+                service: novapay
+              annotations:
+                summary: "NovaPay Blue/Green deployment has no available replicas"
+                description: "A Blue or Green deployment has zero available replicas."
+
+            - alert: NovaPayDemoPodCrashLooping
+              expr: |
+                kube_pod_container_status_waiting_reason{
+                  namespace="novapay-demo",
+                  reason="CrashLoopBackOff"
+                } > 0
+              for: 1m
+              labels:
+                severity: critical
+                category: A
+                service: novapay
+              annotations:
+                summary: "NovaPay demo pod is crash looping"
+                description: "A container in novapay-demo is in CrashLoopBackOff."
+
+            - alert: NovaPayDemoGreenHighP99Latency
+              expr: |
+                histogram_quantile(0.99,
+                  sum by (le) (
+                    rate(istio_request_duration_milliseconds_bucket{
+                      reporter="destination",
+                  destination_workload_namespace="novapay-demo",
+                      destination_workload="novapay-green"
+                    }[5m])
+                  )
+                ) > 1000
+              for: 2m
+              labels:
+                severity: warning
+                category: B
+                service: novapay
+              annotations:
+                summary: "NovaPay Green p99 latency exceeded one second"
+                description: "Green canary p99 request latency exceeded 1000 milliseconds for two minutes."
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"novapay-alerts.yml":"groups:\n  - name: novapay-demo-rollback\n    rules:\n      - alert: NovaPayDemoHigh5xxRate\n        expr: |\n          sum(rate(istio_requests_total{\n            reporter=\"destination\",\n            destination_workload_namespace=\"novapay-demo\",\n            destination_workload=~\"novapay-(blue|green)\",\n            response_code=~\"5..\"\n          }[1m]))\n          /\n          clamp_min(sum(rate(istio_requests_total{\n            reporter=\"destination\",\n            destination_workload_namespace=\"novapay-demo\",\n            destination_workload=~\"novapay-(blue|green)\"\n          }[1m])), 0.001) \u003e 0.05\n        for: 1m\n        labels:\n          severity: critical\n          category: A\n          service: novapay\n        annotations:\n          summary: \"NovaPay demo 5xx rate exceeded 5%\"\n          description: \"More than 5% of demo payment API requests returned HTTP 5xx for one minute.\"\n\n      - alert: NovaPayDemoNoReadyReplicas\n        expr: |\n          kube_deployment_status_replicas_available{\n            namespace=\"novapay-demo\",\n            deployment=~\"novapay-(blue|green)\"\n          } \u003c 1\n        for: 30s\n        labels:\n          severity: critical\n          category: A\n          service: novapay\n        annotations:\n          summary: \"NovaPay Blue/Green deployment has no available replicas\"\n          description: \"A Blue or Green deployment has zero available replicas.\"\n\n      - alert: NovaPayDemoPodCrashLooping\n        expr: |\n          kube_pod_container_status_waiting_reason{\n            namespace=\"novapay-demo\",\n            reason=\"CrashLoopBackOff\"\n          } \u003e 0\n        for: 1m\n        labels:\n          severity: critical\n          category: A\n          service: novapay\n        annotations:\n          summary: \"NovaPay demo pod is crash looping\"\n          description: \"A container in novapay-demo is in CrashLoopBackOff.\"\n\n      - alert: NovaPayDemoGreenHighP99Latency\n        expr: |\n          histogram_quantile(0.99,\n            sum by (le) (\n              rate(istio_request_duration_milliseconds_bucket{\n                reporter=\"destination\",\n            destination_workload_namespace=\"novapay-demo\",\n                destination_workload=\"novapay-green\"\n              }[5m])\n            )\n          ) \u003e 1000\n        for: 2m\n        labels:\n          severity: warning\n          category: B\n          service: novapay\n        annotations:\n          summary: \"NovaPay Green p99 latency exceeded one second\"\n          description: \"Green canary p99 request latency exceeded 1000 milliseconds for two minutes.\"\n"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"prometheus-rules","namespace":"monitoring"}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    name: prometheus-rules
+    namespace: monitoring
+    resourceVersion: "72228"
+    uid: a4869cef-3d19-41d0-8ab9-449f28be2f91
+- apiVersion: v1
+  data:
+    alertmanager.yml: |
+      global:
+        resolve_timeout: 5m
+
+      route:
+        receiver: rollback-controller
+        group_by:
+          - alertname
+          - namespace
+        group_wait: 10s
+        group_interval: 30s
+        repeat_interval: 2h
+
+      receivers:
+        - name: rollback-controller
+          webhook_configs:
+            - url: http://novapay-rollback-controller.monitoring.svc.cluster.local:8080/alerts
+              send_resolved: false
+              http_config:
+                authorization:
+                  type: Bearer
+                  credentials_file: /etc/alertmanager/secrets/token
+  kind: ConfigMap
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","data":{"alertmanager.yml":"global:\n  resolve_timeout: 5m\n\nroute:\n  receiver: rollback-controller\n  group_by:\n    - alertname\n    - namespace\n  group_wait: 10s\n  group_interval: 30s\n  repeat_interval: 2h\n\nreceivers:\n  - name: rollback-controller\n    webhook_configs:\n      - url: http://novapay-rollback-controller.monitoring.svc.cluster.local:8080/alerts\n        send_resolved: false\n        http_config:\n          authorization:\n            type: Bearer\n            credentials_file: /etc/alertmanager/secrets/token\n"},"kind":"ConfigMap","metadata":{"annotations":{},"name":"alertmanager-config","namespace":"monitoring"}}
+    creationTimestamp: "2026-12-10T05:48:23Z"
+    name: alertmanager-config
+    namespace: monitoring
+    resourceVersion: "73603"
+    uid: 39975d7c-872e-4f45-8d28-0f7d63a9e981
+kind: List
+metadata:
+  resourceVersion: ""
