@@ -1,0 +1,196 @@
+# NovaPay rollback alert examples.
+# Plain Prometheus rule file; this is not a Kubernetes manifest.
+# Install only after the referenced metric sources and scrape jobs exist.
+#
+# Expected sources:
+# - Istio telemetry: istio_requests_total, istio_request_duration_milliseconds_bucket
+# - kube-state-metrics: kube_pod_container_status_waiting_reason,
+#   kube_pod_container_status_last_terminated_reason, kube_pod_status_ready
+# - NovaPay custom instrumentation: novapay_payment_failures_total
+# - Micrometer/Prometheus Hikari metrics: hikaricp_connections_pending,
+#   hikaricp_connections_max
+#
+# Metric names and label selectors must be checked against the actual scrape output.
+
+groups:
+  - name: novapay.rollback.category-a
+    interval: 15s
+    rules:
+      - alert: NovaPayHigh5xxRate
+        expr: |
+          (
+            sum(rate(istio_requests_total{destination_service_name=~"novapay.*",response_code=~"5.."}[1m]))
+            /
+            clamp_min(sum(rate(istio_requests_total{destination_service_name=~"novapay.*"}[1m])), 0.001)
+          ) > 0.05
+        for: 30s
+        labels:
+          severity: critical
+          rollback_category: A
+          service: novapay
+        annotations:
+          summary: "NovaPay HTTP 5xx rate is above 5%"
+          description: "Check candidate-versus-stable release error rates and customer impact. Freeze promotion and follow the rollback specification."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+      - alert: NovaPayCrashLoopBackOff
+        expr: |
+          kube_pod_container_status_waiting_reason{
+            namespace=~"novapay-(demo|dev|staging|preprod|prod)",
+            container=~"novapay.*",
+            reason="CrashLoopBackOff"
+          } == 1
+        for: 0m
+        labels:
+          severity: critical
+          rollback_category: A
+          service: novapay
+        annotations:
+          summary: "NovaPay container is in CrashLoopBackOff"
+          description: "Inspect pod events and correlate the failure with the deployed release before restoring the last known-good version."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+      - alert: NovaPayContainerOOMKilled
+        expr: |
+          kube_pod_container_status_last_terminated_reason{
+            namespace=~"novapay-(demo|dev|staging|preprod|prod)",
+            container=~"novapay.*",
+            reason="OOMKilled"
+          } == 1
+        for: 0m
+        labels:
+          severity: critical
+          rollback_category: A
+          service: novapay
+        annotations:
+          summary: "NovaPay container was terminated by an out-of-memory condition"
+          description: "Check memory usage, limits, and release correlation. Roll back if the candidate introduced the regression."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+      - alert: NovaPayNoReadyReplicas
+        expr: |
+          sum by (namespace) (
+            kube_pod_status_ready{
+              namespace=~"novapay-(demo|dev|staging|preprod|prod)",
+              condition="true"
+            }
+          ) < 1
+        for: 30s
+        labels:
+          severity: critical
+          rollback_category: A
+          service: novapay
+        annotations:
+          summary: "No ready NovaPay pods are reported in the namespace"
+          description: "Check deployment capacity and readiness failures. Restore healthy capacity and verify the active route."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+      - alert: NovaPayPaymentFailureSpike
+        expr: |
+          (
+            sum(rate(novapay_payment_failures_total[1m]))
+            /
+            clamp_min(sum(rate(novapay_payment_attempts_total[1m])), 0.001)
+          ) > 0.05
+        for: 30s
+        labels:
+          severity: critical
+          rollback_category: A
+          service: novapay
+        annotations:
+          summary: "NovaPay payment failure ratio is above 5%"
+          description: "Requires NovaPay business metrics instrumentation. Check payment persistence, idempotency, and release correlation before rollback."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+  - name: novapay.rollback.category-b
+    interval: 30s
+    rules:
+      - alert: NovaPayHighP99Latency
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le, destination_service_name) (
+              rate(istio_request_duration_milliseconds_bucket{
+                destination_service_name=~"novapay.*"
+              }[5m])
+            )
+          ) > 2 * 500
+        for: 5m
+        labels:
+          severity: warning
+          rollback_category: B
+          service: novapay
+        annotations:
+          summary: "NovaPay p99 latency is above the example 1-second threshold"
+          description: "The 500 ms baseline in this example must be replaced with a measured and approved service baseline."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+      - alert: NovaPayDatabasePoolPressure
+        expr: |
+          hikaricp_connections_pending > 0
+          and
+          hikaricp_connections_active >= hikaricp_connections_max
+        for: 5m
+        labels:
+          severity: warning
+          rollback_category: B
+          service: novapay
+        annotations:
+          summary: "NovaPay database connection pool is under sustained pressure"
+          description: "Check database health, pool configuration, and candidate release behaviour before deciding on rollback."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+      - alert: NovaPayFastErrorBudgetBurn
+        expr: |
+          (
+            1 -
+            (
+              sum(rate(istio_requests_total{
+                destination_service_name=~"novapay.*",
+                response_code!~"5.."
+              }[5m]))
+              /
+              clamp_min(sum(rate(istio_requests_total{
+                destination_service_name=~"novapay.*"
+              }[5m])), 0.001)
+            )
+          ) / 0.001 > 14.4
+        for: 2m
+        labels:
+          severity: warning
+          rollback_category: B
+          service: novapay
+        annotations:
+          summary: "NovaPay is consuming its illustrative 99.9% error budget rapidly"
+          description: "The 0.001 allowed error rate assumes a 99.9% SLO. Confirm the approved SLO and corroborate with a longer measurement window."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
+
+      - alert: NovaPayHighCPUUsage
+        expr: |
+          (
+            sum by (namespace, pod) (
+              rate(container_cpu_usage_seconds_total{
+                namespace=~"novapay-(demo|dev|staging|preprod|prod)",
+                container=~"novapay.*",
+                image!=""
+              }[5m])
+            )
+            /
+            clamp_min(sum by (namespace, pod) (
+              kube_pod_container_resource_limits{
+                namespace=~"novapay-(demo|dev|staging|preprod|prod)",
+                container=~"novapay.*",
+                resource="cpu",
+                unit="core"
+              }
+            ), 0.001)
+          ) > 0.90
+        for: 5m
+        labels:
+          severity: warning
+          rollback_category: B
+          service: novapay
+        annotations:
+          summary: "NovaPay CPU usage is above 90% of its configured limit"
+          description: "Check workload demand, throttling, and release correlation before deciding on rollback."
+          runbook: "docs/06-rollback-specification/rollback-specification.md"
