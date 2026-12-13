@@ -66,19 +66,16 @@ jobs:
             app/target/failsafe-reports
             app/target/site/jacoco
           if-no-files-found: ignore
-      - name: Upload application JAR
-        uses: actions/upload-artifact@v7
-        with:
-          name: novapay-jar
-          path: app/target/novapay.jar
+          retention-days: 7
       - name: Upload dependency SBOM
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: novapay-dependency-sbom
           path: app/target/novapay-dependencies.json
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 7
       - name: Enforce dependency licence policy
         working-directory: ${{ github.workspace }}
         run: |
@@ -290,6 +287,7 @@ jobs:
       # Preserve security evidence even when a scan reports an error.
       - name: Upload SBOM and vulnerability report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: novapay-container-security-reports
@@ -301,7 +299,7 @@ jobs:
             app/zap-reports/novapay-zap-authenticated-report.json
             app/zap-reports/novapay-zap-authenticated-report.html
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 7
 
       # Reports are uploaded before these gates run, preserving evidence on failure.
       - name: Enforce Trivy vulnerability threshold
@@ -393,12 +391,13 @@ jobs:
       # Retain evidence even when policy evaluation or validation fails.
       - name: Upload policy audit evidence
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: novapay-policy-audit-evidence
           path: pipeline/policies/evidence/policy-audit-evidence.json
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 7
 
   # Stage 3: Static Application Security Testing (SAST)
   sonar-analysis:
