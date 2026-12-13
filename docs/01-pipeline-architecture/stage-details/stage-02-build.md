@@ -119,8 +119,17 @@ Retain the commit SHA, workflow run ID, Maven test reports, JaCoCo XML/HTML repo
 
 ### Latest CI validation
 
-GitHub Actions Run #48 (`48329597267`) completed successfully on commit `c0dde44`. All five workflow jobs passed, including build and test, Docker build and smoke/security checks, OPA policy gate, SonarQube analysis, and GHCR image publication.
+GitHub Actions Run #55 (`48624148071`) completed successfully on commit `c37b434`. All five workflow jobs passed, including build and test, Docker build and smoke/security checks, OPA policy gate, SonarQube analysis, and GHCR image publication.
 
 The run successfully published the verified commit image, recorded its immutable digest, generated and verified the Cosign image signature, and generated, signed, and verified SLSA provenance.
 
 Earlier Run #22 (`47675695792`) is historical evidence for the build-and-test stage and reported 60 passing tests: 45 unit tests and 15 PostgreSQL integration tests. It is not the latest CI validation.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

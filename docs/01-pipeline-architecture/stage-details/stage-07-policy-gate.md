@@ -141,3 +141,12 @@ Design target: approximately 1 minute, depending on policy count and evaluation 
 ## Audit Evidence
 
 Retain the Git SHA, workflow run ID, policy versions, manifest evaluation results, unresolved and waived violations, exception-registry status, JSON Schema validation result and policy artifact reference. Retain image digest, Cosign signature-verification output and provenance-verification output from the separate `publish-image` job.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

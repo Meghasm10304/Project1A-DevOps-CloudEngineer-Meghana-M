@@ -214,3 +214,20 @@ triggering the complete chain.
 The controller was returned to `DRY_RUN=true` after the test. Production
 SLO baselines, business metrics, Grafana dashboards, multi-node
 resilience, and production-grade high availability remain outstanding.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Observability strategy](../07-observability/observability-strategy.md)
+- [AWS monitoring and automated rollback evidence](../06-aws-deployment/monitoring-and-automated-rollback.md)
+- [Blue-Green deployment strategy](../02-deployment-strategies/blue-green.md)
+- [Canary deployment strategy](../02-deployment-strategies/canary.md)
+- [Pipeline architecture](../01-pipeline-architecture/architecture.md)

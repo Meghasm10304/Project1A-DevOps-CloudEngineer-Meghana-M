@@ -120,3 +120,12 @@ The exception validator checks entries in a manually maintained registry. It enf
 Review this mapping when the policies, deployment architecture, regulatory references, or project scope change.
 
 Any future production implementation must validate applicable regulatory requirements with the responsible compliance and security teams.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

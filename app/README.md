@@ -216,3 +216,12 @@ The Redis session endpoint is an educational demonstration. It stores only a syn
 - A Redis deployment, persistence strategy, availability design and cross-colour session-continuity test for Kubernetes remain unimplemented.
 - Production HTTPS deployments must set `SESSION_COOKIE_SECURE=true`.
 - A successful local build and test run does not establish production readiness or regulatory compliance.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

@@ -86,7 +86,7 @@ flowchart TD
 | Capability | Current status |
 |---|---|
 | G1 - SonarQube SAST | Implemented in CI; numeric quality-profile thresholds require independent configuration verification |
-| G2 - OWASP ZAP DAST | Baseline and authenticated API scanning and High-risk report enforcement validated in CI Run #48; Medium threshold enforcement is not demonstrated |
+| G2 - OWASP ZAP DAST | Baseline and authenticated API scanning and High-risk report enforcement validated in CI Run #55; Medium threshold enforcement is not demonstrated |
 | G3 - SBOM and vulnerability scanning | CycloneDX/Syft SBOM generation and Trivy Critical/High report enforcement implemented |
 | G4 - Licence classification | Prohibited identifiers are blocked; unknown and dual-licence REVIEW findings are not yet subject to mandatory Legal approval |
 | G5 - OPA/Kubernetes policies | Three Rego modules, Python evaluation, exception validation, and JSON audit evidence implemented and tested |
@@ -116,3 +116,12 @@ Artifact retention is workflow configuration, not a substitute for a complete en
 - Production image provenance rules require separate non-demo test inputs before their enforcement can be claimed as validated.
 - The diagram's future-state approval, IaC, admission, and monitoring capabilities require additional implementation.
 - This project demonstrates engineering controls and evidence generation. It does not establish RBI or PCI DSS compliance.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

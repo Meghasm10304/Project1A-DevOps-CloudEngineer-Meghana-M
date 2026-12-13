@@ -24,7 +24,7 @@
   "panels": [
     {
       "id": 1,
-      "title": "DORA metrics \u2014 integration status",
+      "title": "DORA metrics — integration status",
       "type": "text",
       "gridPos": {
         "x": 0,
@@ -34,7 +34,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## Delivery performance \u2014 data integration pending\n\n| DORA metric | Definition | Current data status |\n|---|---|---|\n| Change lead time | Commit to production deployment | Not instrumented |\n| Deployment frequency | Production deployments per period | Not instrumented |\n| Failed deployment recovery time | Time to restore service after a failed change | Not instrumented |\n| Change failure rate | Deployments causing a failure or rollback / total deployments | Not instrumented |\n| Deployment rework rate | Unplanned deployments made to correct production changes | Not instrumented |\n\nThese are the five DORA metrics. Do not populate trend values until deployment events, outcomes and timestamps are collected consistently."
+        "content": "## Delivery performance — data integration pending\n\n| DORA metric | Definition | Current data status |\n|---|---|---|\n| Change lead time | Commit to production deployment | Not instrumented |\n| Deployment frequency | Production deployments per period | Not instrumented |\n| Failed deployment recovery time | Time to restore service after a failed change | Not instrumented |\n| Change failure rate | Deployments causing a failure or rollback / total deployments | Not instrumented |\n| Deployment rework rate | Unplanned deployments made to correct production changes | Not instrumented |\n\nThese are the five DORA metrics. Do not populate trend values until deployment events, outcomes and timestamps are collected consistently."
       }
     },
     {
@@ -49,7 +49,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## Weekly review \u2014 proposed measures\n\n- Successful and failed workflow runs\n- Release/deployment count\n- Median and high-percentile change lead time\n- Rollbacks and recovery duration\n- Security and policy gate outcomes\n\n**Source integration required:** GitHub Actions workflow runs, deployment events and rollback-controller audit logs."
+        "content": "## Weekly review — proposed measures\n\n- Successful and failed workflow runs\n- Release/deployment count\n- Median and high-percentile change lead time\n- Rollbacks and recovery duration\n- Security and policy gate outcomes\n\n**Source integration required:** GitHub Actions workflow runs, deployment events and rollback-controller audit logs."
       }
     },
     {
@@ -64,7 +64,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "## Monthly review \u2014 proposed measures\n\n- Availability and request success rate\n- p95/p99 request latency trends\n- Error-budget consumption after SLOs are approved\n- Blue/Green release outcomes\n- Incident and recovery trends\n\n**Partially available:** Istio request and latency telemetry, Kubernetes replica availability. Formal SLOs are not yet configured."
+        "content": "## Monthly service health review\n\nLive AWS telemetry is displayed in the charts below:\n\n- Request success rate by Blue/Green workload\n- p95 request latency by Blue/Green workload\n- Available Blue/Green Kubernetes replicas\n\n**Not yet available:** approved production SLOs, error-budget calculations,\nand formal incident/recovery history. Missing telemetry is not proof of availability.\n"
       }
     },
     {
@@ -79,7 +79,145 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "This dashboard is a design mockup. It contains no fabricated historical DORA values. Connect workflow and deployment event data before using it for performance comparisons or management reporting. Define the deployment population and reporting window before calculating rates."
+        "content": "## Management interpretation\n\n**Live:** Istio request success rate, p95 latency and Kubernetes\nBlue/Green replica availability, using AWS Prometheus telemetry.\n\n**Pending integration:** DORA deployment-event collection, GitHub Actions\ndelivery metrics, rollback/recovery history and centralized audit evidence.\n\nDORA values must not be estimated or fabricated. Production SLOs and\nreporting populations must be approved before management comparisons\nor error-budget reporting.\n"
+      }
+    },
+    {
+      "id": 5,
+      "title": "HTTP 2xx response rate (%)",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 8,
+        "h": 8
+      },
+      "description": "Percentage of HTTP 2xx responses among all sampled requests, grouped by Blue/Green workload. No returned series means no usable samples.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "100 * (sum by (destination_workload) (rate(istio_requests_total{reporter=\"destination\",destination_workload_namespace=\"novapay-demo\",destination_workload=~\"novapay-(blue|green)\",response_code=~\"2..\"}[5m])) / sum by (destination_workload) (rate(istio_requests_total{reporter=\"destination\",destination_workload_namespace=\"novapay-demo\",destination_workload=~\"novapay-(blue|green)\"}[5m]))) and on (destination_workload) (sum by (destination_workload) (rate(istio_requests_total{reporter=\"destination\",destination_workload_namespace=\"novapay-demo\",destination_workload=~\"novapay-(blue|green)\"}[5m])) > 0)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "{{destination_workload}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Request latency · p95",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 8,
+        "y": 22,
+        "w": 8,
+        "h": 8
+      },
+      "description": "Istio request-duration histogram quantile in milliseconds, grouped by Blue/Green destination workload.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(\n  0.95,\n  sum by (le, destination_workload) (\n    rate(istio_request_duration_milliseconds_bucket{\n      reporter=\"destination\",\n      destination_workload_namespace=\"novapay-demo\",\n      destination_workload=~\"novapay-(blue|green)\"\n    }[5m])\n  )\n)\nand on (destination_workload)\n(\n  sum by (destination_workload) (\n    rate(istio_request_duration_milliseconds_count{\n      reporter=\"destination\",\n      destination_workload_namespace=\"novapay-demo\",\n      destination_workload=~\"novapay-(blue|green)\"\n    }[5m])\n  ) > 0\n)",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "{{destination_workload}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Available Kubernetes replicas",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 16,
+        "y": 22,
+        "w": 8,
+        "h": 8
+      },
+      "description": "Available replica count reported by kube-state-metrics for the NovaPay Blue and Green deployments.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code",
+          "expr": "kube_deployment_status_replicas_available{namespace=\"novapay-demo\",deployment=~\"novapay-blue|novapay-green\"}",
+          "format": "time_series",
+          "instant": false,
+          "legendFormat": "{{deployment}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     }
   ],
@@ -105,7 +243,7 @@
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
-        " \u0cad": null
+        " ಭ": null
       }
     ]
   },
@@ -115,8 +253,8 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "NovaPay \u2014 Management Delivery Performance",
+  "title": "NovaPay — Management Delivery Performance",
   "uid": "novapay-management-delivery",
-  "version": 1,
+  "version": 2,
   "weekStart": ""
 }

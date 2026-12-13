@@ -511,3 +511,12 @@ Next update: [TIME TIMEZONE]
 - [Google SRE — Incident Management Guide](https://sre.google/resources/practices-and-processes/incident-management-guide/): consistent stakeholder communication, response roles and coordination.
 - [PagerDuty — Incident Severity Classification](https://www.pagerduty.com/resources/incident-management-response/learn/incident-severity-classification/): severity-based escalation and communication expectations.
 - [Google SRE Workbook — Postmortem Culture](https://sre.google/workbook/postmortem-culture/): learning-focused incident reviews and transparent follow-up.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

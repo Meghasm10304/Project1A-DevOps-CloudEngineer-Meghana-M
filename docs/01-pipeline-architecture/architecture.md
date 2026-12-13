@@ -65,7 +65,7 @@ The target-state flow above is not the same as the workflow currently implemente
 2. **`docker-smoke`** starts only after `build-test` succeeds. It builds and starts the Docker Compose application, checks readiness and application info, submits a synthetic payment, generates an SPDX JSON SBOM with Syft, and runs Trivy. The Trivy action generates its report with `exit-code: '0'`; a separate Python report gate blocks HIGH and CRITICAL findings. LOW, MEDIUM and UNKNOWN findings are report-only. The SBOM and security reports are retained for 30 days.
 3. **`sonar-analysis`** also depends on `build-test`, so it can run alongside `docker-smoke`. Its condition permits push events to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`. The active database-migration feature branch is included so its changes receive SAST analysis; the job still depends on the self-hosted SonarQube runner and repository secrets.
 4. **`policy-gate`** has no `needs` dependency and therefore runs independently. It validates policy code/manifests and produces schema-validated JSON audit evidence, retained for 90 days. It does not wait for the Docker or Sonar job.
-5. The `docker-smoke` job runs an unauthenticated OWASP ZAP API baseline scan against the running CI application using its OpenAPI specification. JSON and HTML reports are uploaded with the SBOM and Trivy report. A separate Python report gate blocks High-risk findings (`riskcode=3`); Informational, Low and Medium findings are report-only. Missing, malformed, empty or invalid reports fail the applicable report gate. ZAP scan execution and report-generation failures also fail the job after the evidence-upload step. There is no automated deployment job, and the policy result is not consumed by a deployment job.
+5. The `docker-smoke` job runs two OWASP ZAP API scans against the running CI application using its OpenAPI specification. The unauthenticated baseline scan and the authenticated scan are both executed. For authenticated scanning, the workflow obtains a Keycloak JWT through the client-credentials flow and supplies it through the `Authorization` header. JSON and HTML reports from both scans are uploaded with the SBOM and Trivy report. Separate Python report gates block High-risk findings (`riskcode=3`); Informational, Low and Medium findings are report-only. Missing, malformed, empty or invalid reports fail the applicable report gate. ZAP scan execution and report-generation failures also fail the job after the evidence-upload step. There is no automated deployment job, and the policy result is not consumed by a deployment job.
 
 Consequently, Stage 5 integration tests execute during the build job, before the Docker smoke/security job; they do not execute after the container scan as the target-state diagram suggests. Stages 3 and 4 can run in parallel on pushes to the three branches allowed by the Sonar job's condition. The diagram remains a target-state architecture, not a literal rendering of the current workflow DAG.
 
@@ -203,7 +203,7 @@ This record separates verified project-demonstrator functionality from the targe
 - The `build-test` job runs `mvn -B -ntp clean verify` and uploads Surefire/Failsafe reports, JaCoCo outputs and the application JAR. Local Maven verification and GitHub Actions test results are recorded separately as validation evidence.
 - `docker-smoke` depends on `build-test`; it starts the Compose application, checks readiness and application info, submits a synthetic payment, generates an SPDX JSON SBOM using Syft and runs Trivy.
 - The Trivy action is configured with `exit-code: '0'` to allow report generation and evidence upload. A separate Python report gate blocks HIGH and CRITICAL findings. LOW, MEDIUM and UNKNOWN findings are report-only. Missing, malformed, empty or invalid reports fail the gate.
-- OWASP ZAP runs an unauthenticated API baseline scan against the running Docker Compose application using `/v3/api-docs`. JSON and HTML reports are uploaded with the SBOM and Trivy report. A separate Python report gate blocks High-risk findings (`riskcode=3`); Informational, Low and Medium findings are report-only. Missing, malformed, empty or invalid reports fail the gate. ZAP scan execution and report-generation failures also fail the job after evidence upload.
+- OWASP ZAP runs unauthenticated and authenticated API scans against the running Docker Compose application using `/v3/api-docs`. The authenticated scan obtains a Keycloak JWT through the client-credentials flow and supplies it through the `Authorization` header. JSON and HTML reports are generated for both scans and uploaded with the SBOM and Trivy report. Separate Python report gates block High-risk findings (`riskcode=3`); Informational, Low and Medium findings are report-only. Missing, malformed, empty or invalid reports fail the applicable gate. ZAP scan execution and report-generation failures also fail the job after evidence upload.
 - The SBOM and Trivy/ZAP reports are uploaded as `novapay-container-security-reports` with 30-day retention. Evidence upload runs before the report-gate steps.
 - The `docker-smoke` job is a required dependency of the image-publishing job. A failed Trivy or ZAP report gate therefore prevents the dependent image-publishing job from proceeding. GHCR publishing is restricted to pushes to `main`; this is not an automated deployment.
 - `sonar-analysis` depends on `build-test`, uses the self-hosted SonarQube runner and is enabled for pushes to `main`, `fix/spring-boot-4-security-upgrade` and `feature/zero-downtime-db-migration`, subject to the workflow condition and runner/secrets being available. It does not run for every feature branch.
@@ -215,28 +215,69 @@ OPA 1.23.0 is used with Python 3.13, PyYAML 6.0.3 and jsonschema 4.25.1. The wor
 
 The implemented policies cover workload security settings, pod hardening, resource requests/limits, health probes and image registry/digest requirements. `validate_manifests.py` prepares the Blue and Green Deployment manifests as JSON inputs; `policy_evaluator.py` evaluates `data.main.deny`; and `generate_audit_evidence.py` records policy results, unresolved violations, matched exceptions, commit identity and workflow metadata. Exception records are checked against their schema and require exact scope matching; unknown and non-waivable violations cannot be waived by the evaluator.
 
-This is CI-time policy evaluation over the selected Deployment manifests, not a Kubernetes admission controller or a complete evaluation of every resource. Cosign signing/verification and authenticated independent production approval are not implemented.
+This is CI-time policy evaluation over the selected Deployment manifests, not a Kubernetes admission controller or a complete evaluation of every resource. Cosign image signing and signature verification, together with SLSA provenance signing and verification, have passed in CI. Authenticated independent production approval remains unimplemented.
 
-### 10.4 Local Kubernetes demonstration
+### 10.4 Kubernetes and AWS deployment validation
 
-A local Minikube v1.37.0 cluster was used to demonstrate separate Blue and Green Deployments in namespace `novapay-demo`, backed by a shared PostgreSQL StatefulSet and persistent volume. A synthetic payment was created through Blue and read through Green. The Service selector was manually switched to Green and rolled back to Blue.
+Two separate Kubernetes demonstrations were completed.
 
-The Green image/release-metadata variant demonstrates a distinct `green-v2` build. The traffic switch is manual. Istio VirtualService routing, Argo CD, Redis sessions, automated rollback, Canary progression, statistical validation, Prometheus SLO evaluation and sustained-load zero-downtime testing are not implemented.
+**Local Minikube demonstration**
+
+A local Minikube cluster was used to demonstrate separate Blue and Green Deployments in namespace `novapay-demo`, backed by a shared PostgreSQL StatefulSet and persistent volume. A synthetic payment was created through Blue and read through Green. The Service selector was manually switched to Green and rolled back to Blue.
+
+**AWS K3s and Istio demonstration**
+
+An AWS EC2 environment running K3s and Istio was used to demonstrate Blue-Green application deployments and weighted traffic routing. An Istio VirtualService configured a 90/10 Blue/Green traffic split. Request sampling showed traffic distribution consistent with the configured weights; the sample was not treated as formal statistical validation.
+
+A manual rollback changed traffic to 100% Blue, and the 90/10 configuration was subsequently restored.
+
+Redis-backed session continuity was demonstrated by creating a session through Blue, retrieving it through Green and validating session invalidation.
+
+Prometheus, Grafana and Alertmanager were deployed in the AWS environment. A manually injected Alertmanager alert triggered an actual traffic-routing change. The Prometheus-generated alert path was validated in dry-run mode; live Prometheus-triggered automated rollback remains outstanding.
+
+Argo CD manifests were prepared and locally validated, but Argo CD has not been installed or synchronised against the AWS cluster.
+
+These demonstrations validate selected deployment and recovery behaviours. They do not establish a highly available production environment, statistically validated canary rollout, five-nines availability or fully automated production rollback.
 
 ### 10.5 Remaining target-state work
 
-### 10.5 Remaining target-state work
+The following capabilities remain outstanding or only partially validated:
 
-The following are design targets rather than completed capabilities: Pact contract verification, dependency and container licence enforcement, authenticated DAST scanning, a complete false-positive approval workflow, Cosign image signing and verification, authenticated separation-of-duties approval, cluster admission enforcement, Argo CD GitOps deployment, Istio blue-green/canary traffic management, Redis-backed distributed sessions, production monitoring and automated rollback.
+- Protected-branch enforcement and signed-commit enforcement.
+- Formal licence-policy enforcement and authorised exception approval.
+- Authenticated production separation-of-duties approval.
+- Kubernetes admission-controller enforcement.
+- Argo CD installation, repository connection and live GitOps synchronisation.
+- Statistically validated canary analysis using a seven-day baseline, 95% confidence intervals, Welch's t-test and chi-square analysis.
+- Live Prometheus-triggered automated traffic rollback.
+- Production-scale sustained-load and zero-downtime validation.
+- Validation of database migration and rollback procedures against a production-like large-table workload.
 
-Trivy HIGH and CRITICAL vulnerability enforcement and OWASP ZAP High-risk finding enforcement are implemented as separate report gates in the CI workflow. They must not be listed as outstanding thresholds. Authenticated DAST and licence enforcement remain outstanding.
+The following are implemented or demonstrated and must not be described as outstanding: CI-time Trivy HIGH/CRITICAL report enforcement, OWASP ZAP API baseline scanning, OPA CI policy evaluation, AWS K3s/Istio traffic routing, Redis-backed session continuity, and the documented monitoring and alerting deployment.
 
-OWASP ZAP API baseline scanning is implemented in the GitHub Actions Docker smoke/security job. It scans the running CI application using its OpenAPI specification and retains JSON and HTML reports. A separate report gate blocks High-risk findings; scanner or report-generation failures also fail the job. The scan is unauthenticated and is not a complete penetration test.
-
-The Day 6 expand-contract strategy and SQL examples document an approach, but the illustrative large-table backfill and contract/rollback procedures have not been validated against a 100-million-row performance workload or an end-to-end production-like rollout.
+The project remains a demonstrator with clearly identified implementation boundaries. No claim of RBI approval, PCI DSS certification or production-grade five-nines availability is made.
 
 ### 10.6 Evidence and interpretation
 
 Retain the exact workflow run, commit SHA, test reports, JaCoCo report, SBOM, Trivy JSON, OPA audit artifact and local Minikube validation notes with the submission. The workflow's Trivy baseline result is not a zero-vulnerability certification. A passing test suite is not proof of production availability, five-nines reliability, RBI compliance or PCI DSS certification.
 
 The project is a validated demonstrator with partially implemented controls. Target-state capabilities and limitations are explicitly identified rather than represented as production-complete.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Stage 8: Deployment and verification](stage-details/stage-08-deployment.md)
+- [Blue-Green deployment strategy](../02-deployment-strategies/blue-green.md)
+- [Canary deployment strategy](../02-deployment-strategies/canary.md)
+- [Compliance gate specification](../03-compliance-gates/compliance-gate-specification.md)
+- [Observability strategy](../07-observability/observability-strategy.md)
+- [Rollback specification](../06-rollback-specification/rollback-specification.md)
+- [Deployment runbook](../../runbooks/deployment-runbook.md)

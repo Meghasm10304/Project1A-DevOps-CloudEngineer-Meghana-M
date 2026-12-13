@@ -292,3 +292,12 @@ The following resources support the research and implementation work. Official d
 | Istio and Canary | Progressive delivery researched | Not implemented |
 | PostgreSQL expand-contract | Migration strategy researched and documented | Flyway V3 expand migration and compatibility tests implemented |
 | pgroll and gh-ost | Tool-selection comparison | Neither is used by the current NovaPay migration implementation |
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

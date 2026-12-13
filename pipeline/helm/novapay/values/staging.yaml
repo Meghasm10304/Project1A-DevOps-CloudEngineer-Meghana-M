@@ -1,0 +1,5 @@
+environment: staging
+redis:
+  sessionNamespace: novapay:staging:sessions
+image:
+  digest: "sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4"

@@ -62,7 +62,7 @@ These numeric thresholds are design requirements. Their enforcement must be conf
 
 ## Implementation Status and Verified Configuration
 
-**Status:** SonarQube analysis is implemented in GitHub Actions and was successfully validated in CI Run #48 on commit `c0dde44` on `main`.
+**Status:** SonarQube analysis is implemented in GitHub Actions and was successfully validated in CI Run #55 on commit `c37b434` on `main`.
 
 ### Verified configuration
 
@@ -81,12 +81,12 @@ These numeric thresholds are design requirements. Their enforcement must be conf
 Secret values must never be stored in this specification or committed to the repository.
 
 ### CI validation evidence
-GitHub Actions Run #48 (`48329597267`) completed successfully on commit `c0dde44`. All five workflow jobs passed, including the SonarQube analysis job.
+GitHub Actions Run #55 (`48624148071`) completed successfully on commit `c37b434`. All five workflow jobs passed, including the SonarQube analysis job.
 
 This confirms that the configured SonarQube analysis and quality-gate wait completed successfully for that run. It does not establish that every target numeric threshold is configured or that all feature branches receive analysis.
 
 ### Workflow trigger limitation
-SonarQube execution is subject to the branch, event, and job conditions in `.github/workflows/novapay-ci.yml`. Run #48 validates the `main` branch execution.
+SonarQube execution is subject to the branch, event, and job conditions in `.github/workflows/novapay-ci.yml`. Run #55 validates the `main` branch execution.
 
 Do not claim that every feature branch receives SonarQube analysis without checking the current job-level `if` condition and workflow triggers. A successful run on `main` does not prove coverage of other branches.
 
@@ -115,3 +115,12 @@ Retain:
 - Job logs and timestamps.
 
 These records provide traceability between the source revision, analysis execution, and security-quality decision.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

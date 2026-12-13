@@ -20,7 +20,7 @@ The current AWS implementation demonstrates manually configured weighted traffic
 | Failed requests in recorded sample | Not applicable | 0 |
 | Manual Blue-only rollback | Service selector rollback tested | 20/20 Blue responses verified |
 | Automated traffic progression | Not implemented | Not implemented |
-| Automated metric-based rollback | Not implemented | Not implemented |
+| Controller-driven rollback via synthetic Alertmanager alert | Not implemented | Demonstrated in AWS; Prometheus-generated alert triggering the complete chain not yet demonstrated |
 | Prometheus/Grafana SLO integration | Not implemented | Not implemented |
 | Different application versions in both colours | Different tags used; distinct source versions not established | Different immutable image digests deployed; Green canary-v2 release identity verified |
 
@@ -254,3 +254,20 @@ The following items remain future implementation work:
 - [ ] Metrics-driven promotion implemented.
 - [ ] Automated rollback implemented.
 - [ ] Sustained-load validation completed.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Pipeline architecture](../01-pipeline-architecture/architecture.md)
+- [Stage 8: Deployment and verification](../01-pipeline-architecture/stage-details/stage-08-deployment.md)
+- [Blue-Green deployment strategy](blue-green.md)
+- [Rollback specification](../06-rollback-specification/rollback-specification.md)
+- [AWS monitoring and automated rollback evidence](../06-aws-deployment/monitoring-and-automated-rollback.md)

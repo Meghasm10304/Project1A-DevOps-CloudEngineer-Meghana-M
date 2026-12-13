@@ -1,0 +1,5 @@
+environment: dev
+redis:
+  sessionNamespace: novapay:dev:sessions
+image:
+  digest: "sha256:6820ffcdf7043f1eae1fc005526cf09a9a1275fd888a2d726d3bca4973b26868"

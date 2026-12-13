@@ -195,3 +195,12 @@ Test payment ID: 975a0687-abf2-4b6f-8a8b-22803a5af374
 Both application deployments now include a wait-for-postgres init container. It waits for PostgreSQL to accept connections before the application container starts.
 
 Weighted Canary traffic and automated rollback remain unimplemented.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

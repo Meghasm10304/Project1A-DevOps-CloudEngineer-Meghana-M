@@ -1,0 +1,136 @@
+---
+# Source: novapay/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: novapay-novapay
+  labels:
+    app.kubernetes.io/name: novapay
+    app.kubernetes.io/instance: novapay
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.0.0"
+    helm.sh/chart: novapay-0.1.0
+    novapay.io/environment: "preprod"
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: novapay
+    app.kubernetes.io/instance: novapay
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+---
+# Source: novapay/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: novapay-novapay
+  labels:
+    app.kubernetes.io/name: novapay
+    app.kubernetes.io/instance: novapay
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/version: "1.0.0"
+    helm.sh/chart: novapay-0.1.0
+    novapay.io/environment: "preprod"
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: novapay
+      app.kubernetes.io/instance: novapay
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: novapay
+        app.kubernetes.io/instance: novapay
+        novapay.io/environment: "preprod"
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: novapay-deployer
+      terminationGracePeriodSeconds: 45
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: payments-api
+          image: "ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:d9075425464f2137079267fd4569371e57b6578c762c8dc9e6ec80d5a07978e4"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_URL
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_USERNAME
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-database-credentials
+                  key: DB_PASSWORD
+            - name: REDIS_HOST
+              value: "novapay-redis.novapay-data.svc.cluster.local"
+            - name: REDIS_PORT
+              value: "6379"
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: novapay-redis-auth
+                  key: REDIS_PASSWORD
+            - name: APP_ENVIRONMENT
+              value: "preprod"
+            - name: REDIS_SESSION_NAMESPACE
+              value: "novapay:preprod:sessions"
+            - name: SPRING_SESSION_DATA_REDIS_NAMESPACE
+              value: "novapay:preprod:sessions"
+            - name: SESSION_COOKIE_SECURE
+              value: "false"
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            limits:
+              cpu: 750m
+              memory: 640Mi
+            requests:
+              cpu: 50m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            runAsNonRoot: true
+            runAsUser: 101

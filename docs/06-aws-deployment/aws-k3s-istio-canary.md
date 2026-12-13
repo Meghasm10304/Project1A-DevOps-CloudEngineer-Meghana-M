@@ -173,3 +173,12 @@ traffic validation, rollback results, and Green release health evidence.
 
 The latest Green release identity and readiness output are recorded in
 `11-green-release-health.txt`.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

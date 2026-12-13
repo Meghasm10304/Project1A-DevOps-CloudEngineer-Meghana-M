@@ -209,3 +209,12 @@ and should not be presented as PostgreSQL migration tools.
 - Rollback and recovery differ by migration phase.
 - The latency abort threshold is documented.
 - Implemented capabilities are distinguished from planned or untested work.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

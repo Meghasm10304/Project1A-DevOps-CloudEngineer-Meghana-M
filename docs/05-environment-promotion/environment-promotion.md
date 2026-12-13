@@ -268,3 +268,12 @@ The AWS implementation now provides four application environments: novapay-dev, 
 - Kubernetes Secrets: https://kubernetes.io/docs/concepts/configuration/secret/
 - Kubernetes RBAC: https://kubernetes.io/docs/reference/access-authn-authz/rbac/
 - HashiCorp Vault documentation: https://developer.hashicorp.com/vault/docs
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

@@ -509,7 +509,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "### Live data coverage\n- **Verified sources:** Prometheus, Istio telemetry for Blue and Green, kube-state-metrics.\n- **Verified metric families:** `istio_requests_total`, `istio_request_duration_milliseconds_bucket`, `kube_deployment_status_replicas_available`, and `up`.\n- **Implemented locally, not deployed to AWS:** NovaPay business/payment counters and application-level Micrometer metrics; covered by local tests.\n- **Not yet integrated:** GitHub Actions/DORA ingestion and host CPU/memory exporter metrics.\n\nA missing 5xx series means no matching samples were returned. Do not interpret missing data as a measured zero. Latency quantiles require histogram observations in the selected time window."
+        "content": "### Live data coverage\n- **Verified sources:** Prometheus, Istio telemetry for Blue and Green, kube-state-metrics.\n- **Verified metric families:** `istio_requests_total`, `istio_request_duration_milliseconds_bucket`, `kube_deployment_status_replicas_available`, and `up`.\n- **Verified in AWS Green and Prometheus:** NovaPay payment attempts, pending payment counters, and payment creation duration metrics via application-level Micrometer instrumentation.\n- **Not yet integrated:** GitHub Actions/DORA ingestion and host CPU/memory exporter metrics.\n\nA missing 5xx series means no matching samples were returned. Do not interpret missing data as a measured zero. Latency quantiles require histogram observations in the selected time window."
       }
     }
   ],

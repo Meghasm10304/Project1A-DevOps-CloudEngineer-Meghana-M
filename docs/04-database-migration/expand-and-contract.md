@@ -155,3 +155,12 @@ and operational runbook are documented.
 
 The contract phase remains deferred until legacy application
 compatibility is no longer required and explicit approval is obtained.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

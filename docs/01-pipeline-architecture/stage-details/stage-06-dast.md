@@ -125,3 +125,12 @@ Design target: approximately 10 minutes. This is not a measured or enforced CI S
 ## Audit Evidence
 
 Retain the Git commit SHA, workflow run ID, scan target, OpenAPI specification endpoint, authentication method, ZAP JSON and HTML reports, scan configuration, artifact reference and gate results. Record report-only findings separately from blocking findings. Do not store JWTs or client secrets in audit artifacts.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

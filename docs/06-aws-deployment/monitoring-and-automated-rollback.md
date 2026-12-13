@@ -235,3 +235,12 @@ HTTP route entries. Before adding path-based, host-based, or other HTTP
 routing rules, update the controller to modify only the intended Blue/Green
 destination weights while preserving unrelated routes, and validate that
 behaviour before enabling automated rollback.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

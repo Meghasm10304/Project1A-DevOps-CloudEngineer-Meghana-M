@@ -48,9 +48,9 @@ Dashboard designs must not imply production availability, regulatory certificati
 
 ### 2.2 Known instrumentation gaps
 
-The AWS Blue and Green application deployments expose Actuator `health` and `info`, but do not currently provide a usable `/actuator/prometheus` endpoint.
+The AWS NovaPay Green deployment has application-level Micrometer payment instrumentation exposed to Prometheus. Day 10 evidence records that payment-attempt, pending-payment and payment-creation-duration metrics were verified in AWS Prometheus after a synthetic authenticated payment.
 
-The repository contains `micrometer-registry-prometheus` and custom payment counters and timers. These changes were tested locally (58 tests passed), but have not been deployed to AWS. They must not be presented as live AWS application metrics.
+The application code also defines counters for payment creation errors, completed payments and failed payments. Do not assume every defined metric has been independently verified as a live AWS Prometheus series: distinguish code-level instrumentation from the specific series demonstrated in retained evidence. The Day 10 verification was performed on Green; do not imply equivalent application-metric verification on Blue.
 
 Other outstanding gaps:
 - HikariCP metrics have not been confirmed in the live Prometheus data.
@@ -58,7 +58,7 @@ Other outstanding gaps:
 - No Node Exporter metrics are currently part of the validated monitoring baseline.
 - Deployment and incident event records are not yet sufficient for complete DORA reporting.
 
-The AWS Prometheus scrape configuration currently targets Istio telemetry, kube-state-metrics and Prometheus itself. Dashboard queries must be validated against live metric names and labels. Request latency queries may return no data when there is no recent traffic.
+The AWS Prometheus configuration includes a Kubernetes pod-discovery scrape job in the `novapay-demo` namespace. It uses pod annotations to select scrape targets and configure the metrics path and port. The current AWS application manifest annotates Green for scraping at `/actuator/prometheus` on port `8081`; Blue does not have equivalent annotations in that manifest. Day 10 evidence verifies selected payment metric series on Green. The configuration also scrapes kube-state-metrics and Prometheus itself. A configured target is not, by itself, proof of current target health or availability of every application metric. Dashboard queries must be validated against live metric names and labels. Request latency queries may return no data when there is no recent traffic.
 
 ## 3. Metric catalogue
 
@@ -106,8 +106,8 @@ Metric status definitions:
 | D08 | Request p95/p99 latency | 95th/99th percentile request duration | Istio duration histogram | Available |
 | D09 | Available replicas | Available replicas for each deployment | kube-state-metrics | Available |
 | D10 | Pod crash-loop state | Containers currently in CrashLoopBackOff | kube-state-metrics | Available |
-| D11 | Payment completion rate | Completed payments / payment attempts × 100 | Application business instrumentation | Implemented locally |
-| D12 | Payment failure rate | Failed payments / payment attempts × 100 | Application business instrumentation | Implemented locally |
+| D11 | Payment completion rate | Completed payments / payment attempts × 100 | Application business instrumentation | Instrumented; live series and calculation require validation |
+| D12 | Payment failure rate | Failed payments / payment attempts × 100 | Application business instrumentation | Instrumented; live series and calculation require validation |
 | D13 | Database connection pool pressure | Pending connections and active/max connection ratio | Micrometer/HikariCP | Planned |
 | D14 | Rollback execution count | Number of controller-applied rollback actions | Controller audit events | Planned |
 | D15 | Rollback decision duration | Time from qualifying alert receipt to routing change | Controller event timestamps | Planned |
@@ -186,7 +186,7 @@ Three dashboards serve different audiences. Dashboard wireframes are logical lay
 - Pod CrashLoopBackOff state.
 - Prometheus target health.
 
-Payment completion and database pool panels are deferred until their instrumentation is available.
+Payment instrumentation has been verified in AWS Green and Prometheus. Dedicated payment panels are not present in the current Engineering dashboard JSON and must be added and validated separately before payment KPIs are represented as dashboard measurements. Database pool panels remain deferred until live HikariCP metrics are confirmed.
 
 ### 5.2 Management — weekly/monthly delivery performance
 
@@ -337,7 +337,7 @@ Candidate indicators:
 - Successful request ratio.
 - Request latency below an agreed threshold.
 - Availability of the serving deployment.
-- Payment completion ratio, once business instrumentation exists.
+- Payment completion ratio, after validating the relevant live counter series, calculation semantics and reporting window.
 
 An illustrative 99.9% successful-request objective would allow an error ratio of 0.1%. This is an example only and is not an approved NovaPay SLO.
 
@@ -371,8 +371,8 @@ A statistical deviation should trigger investigation, not automatically trigger 
 | Phase | Work | Completion evidence |
 |---|---|---|
 | 1 | Validate existing Istio and Kubernetes metric names and labels | Prometheus query evidence |
-| 2 | Add and securely expose application Prometheus instrumentation | Dependency, configuration, endpoint and scrape evidence |
-| 3 | Add payment and database-pool metrics | Tests and verified Prometheus series |
+| 2 | Extend and validate application Prometheus scraping across deployment versions | Per-version scrape annotations, target health and endpoint evidence |
+| 3 | Validate payment metric coverage and add/verify database-pool metrics | Tests, live Prometheus series and validated calculation rules |
 | 4 | Collect GitHub Actions workflow/job events | Run records with IDs, timestamps and outcomes |
 | 5 | Record deployment and incident events | Versioned event schema and sample records |
 | 6 | Create the three Grafana dashboards | Dashboard JSON and screenshots |
@@ -393,16 +393,17 @@ A statistical deviation should trigger investigation, not automatically trigger 
 
 ## 10. Known limitations and honest reporting
 
-1. The AWS application deployments do not currently expose a usable Prometheus Actuator endpoint.
-2. Payment counters and timers are implemented and tested locally, but are not deployed or scraped in AWS.
-3. CI workflow metrics are available in GitHub but are not yet ingested into Prometheus.
-4. Deployment event history is insufficient for production DORA reporting.
-5. The current Kubernetes and monitoring deployment is single-node and non-HA.
-6. External PagerDuty, Slack and Opsgenie integrations are not configured.
-7. Sloth and Pyrra have not been deployed.
-8. Full Prometheus-alert-to-automated-rollback flow remains unverified.
-9. All three dashboard JSON files have been imported into Grafana and visually checked. The Engineering dashboard's infrastructure panels display live AWS telemetry; Management and Regulatory dashboards remain text-based mockups.
-10. Management and Regulatory dashboards are not integrated reporting systems. DORA event ingestion, centralized regulatory evidence ingestion and retention remain outstanding.
+1. Payment instrumentation was verified in AWS Green and Prometheus; do not assume that every code-defined payment metric has been independently verified as a live series.
+2. The current Engineering dashboard JSON contains live infrastructure, Istio traffic, latency and scrape-health panels, but no dedicated payment-metric query panels.
+3. Payment completion and failure rates must not be presented as validated dashboard KPIs until their live series, calculation semantics and reporting windows are checked.
+4. CI workflow metrics are available in GitHub but are not yet ingested into Prometheus.
+5. Deployment event history is insufficient for production DORA reporting.
+6. The current Kubernetes and monitoring deployment is single-node and non-HA.
+7. External PagerDuty, Slack and Opsgenie integrations are not configured.
+8. Sloth and Pyrra have not been deployed.
+9. The complete Prometheus-generated alert-to-live-traffic-rollback path has not been demonstrated; the direct synthetic Alertmanager rollback test is documented separately.
+10. All three dashboard JSON files have been imported into Grafana and visually checked. Engineering includes live AWS infrastructure and traffic telemetry; Management and Regulatory dashboards provide limited evidence/governance views, not integrated reporting systems.
+11. DORA event ingestion, centralized regulatory evidence ingestion and retention remain outstanding.
 
 ## 11. References
 
@@ -418,4 +419,23 @@ A statistical deviation should trigger investigation, not automatically trigger 
 ---
 
 **Document status:** Initial observability strategy and design baseline.
-**Completed dashboard deliverable:** Three version-controlled Grafana dashboards imported and visually checked. Remaining work is AWS payment-metric integration, DORA event ingestion and centralized regulatory evidence integration.
+**Completed dashboard deliverable:** Three version-controlled Grafana dashboards imported and visually checked. Payment instrumentation was deployed on AWS Green and verified through Prometheus. Dedicated payment panels, DORA event ingestion and centralized regulatory evidence integration remain outstanding.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Pipeline architecture](../01-pipeline-architecture/architecture.md)
+- [Deployment strategy](../02-deployment-strategies/deployment-strategy.md)
+- [Blue-Green deployment strategy](../02-deployment-strategies/blue-green.md)
+- [Canary deployment strategy](../02-deployment-strategies/canary.md)
+- [Rollback specification](../06-rollback-specification/rollback-specification.md)
+- [AWS monitoring and automated rollback evidence](../06-aws-deployment/monitoring-and-automated-rollback.md)
+- [Incident playbook](../../runbooks/incident-playbook.md)

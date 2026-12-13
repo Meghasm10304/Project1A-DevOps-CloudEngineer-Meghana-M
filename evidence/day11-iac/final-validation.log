@@ -1,0 +1,45 @@
+========== TERRAFORM FORMAT ==========
+
+========== TERRAFORM VALIDATION ==========
+[32m[1mSuccess![0m The configuration is valid.
+[0m
+
+========== HELM LINT ==========
+==> Linting pipeline/helm/novapay
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+
+========== HELM RENDERING ==========
+PASS: dev rendered
+PASS: staging rendered
+PASS: preprod rendered
+PASS: prod rendered
+
+========== SOURCE YAML VALIDATION ==========
+PASS: k8s\aws\application.yaml
+PASS: k8s\aws\environments\applications.yaml
+PASS: k8s\aws\environments\environment-resources.yaml
+PASS: k8s\aws\environments\namespaces.yaml
+PASS: k8s\aws\istio-gateway.yaml
+PASS: k8s\aws\postgres.yaml
+PASS: k8s\aws\redis.yaml
+PASS: pipeline\argocd\novapay-dev.yaml
+PASS: pipeline\argocd\novapay-preprod.yaml
+PASS: pipeline\argocd\novapay-prod.yaml
+PASS: pipeline\argocd\novapay-staging.yaml
+PASS: pipeline\helm\novapay\Chart.yaml
+PASS: pipeline\helm\novapay\values\dev.yaml
+PASS: pipeline\helm\novapay\values\preprod.yaml
+PASS: pipeline\helm\novapay\values\prod.yaml
+PASS: pipeline\helm\novapay\values\staging.yaml
+PASS: pipeline\helm\novapay\values.yaml
+PASS: 17 source YAML files parsed
+
+========== RENDERED HELM YAML VALIDATION ==========
+PASS: dev rendered YAML parsed
+PASS: staging rendered YAML parsed
+PASS: preprod rendered YAML parsed
+PASS: prod rendered YAML parsed
+
+========== ALL DAY 11 VALIDATIONS PASSED ==========

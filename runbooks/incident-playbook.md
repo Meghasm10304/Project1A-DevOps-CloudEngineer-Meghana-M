@@ -329,3 +329,21 @@ An incident may be closed when:
 - [Google SRE — Incident Management Guide](https://sre.google/resources/practices-and-processes/incident-management-guide/): incident preparation, roles, response coordination and stakeholder communication.
 - [Google SRE Workbook — Postmortem Culture](https://sre.google/workbook/postmortem-culture/): real incident case study, blameless analysis and corrective actions.
 - [PagerDuty — Incident Severity Classification](https://www.pagerduty.com/resources/incident-management-response/learn/incident-severity-classification/): impact-based severity definitions and response alignment.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Compliance control mapping](../docs/03-compliance-gates/control-mapping.md)
+- [Compliance gate specification](../docs/03-compliance-gates/compliance-gate-specification.md)
+- [Rollback specification](../docs/06-rollback-specification/rollback-specification.md)
+- [Observability strategy](../docs/07-observability/observability-strategy.md)
+- [AWS monitoring and automated rollback evidence](../docs/06-aws-deployment/monitoring-and-automated-rollback.md)
+- [Deployment runbook](deployment-runbook.md)

@@ -58,3 +58,12 @@ The rollout advances only when the current phase passes its health and statistic
 ## 5. Important Implementation Note
 
 These diagrams describe the proposed NovaPay deployment architecture. Kubernetes, Istio, and Redis are target components in this design; the diagrams do not claim that these components have already been deployed.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

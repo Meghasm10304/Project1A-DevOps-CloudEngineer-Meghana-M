@@ -77,16 +77,16 @@ This tracker separates design/documentation, implementation, validation and reta
 
 ### D11 — TRC Presentation and Infrastructure as Code
 
-- **TRC presentation:** The Technology Risk Committee presentation is planned as an 18-page PDF, within the assessment maximum of 20 slides. It will cover the NovaPay problem statement, target architecture, RBI and PCI DSS engineering-control mapping, risk treatment, deployment and rollback strategy, observability, incident response, implementation timeline, committee decisions and Q&A. PDF generation and final review are pending.
+- **TRC presentation:** The Technology Risk Committee presentation is delivered as an 18-page PDF at `evidence/trc-presentation.pdf`, within the assessment maximum of 20 slides. It covers the NovaPay problem statement, target architecture, RBI and PCI DSS engineering-control mapping, risk treatment, deployment and rollback strategy, observability, incident response, implementation timeline, committee decisions and Q&A. The PDF was exported, structurally validated and visually reviewed.
 - **Terraform:** A read-only inventory module queries the two existing NovaPay EC2 instances in `ap-south-1` and exposes their infrastructure attributes. `terraform fmt -check -recursive`, `terraform validate` and a read-only `terraform plan` completed successfully. No resources were provisioned or modified.
 - **Helm:** The NovaPay chart includes Deployment and Service templates and environment-specific values for dev, staging, preprod and prod. `helm lint` passed, and `helm template` rendered successfully for all four environments.
 - **ArgoCD:** Four Application manifests target the corresponding environment namespaces and Helm values files. YAML parsing and checks for the intended manual-sync configuration passed. ArgoCD installation, private-repository authentication and live synchronization have not been performed.
 - **Integration boundaries:** The Helm chart has not been installed on AWS. Its resource naming must be reviewed before deployment. The Redis endpoint matches the environment application manifests, but the shared Redis Service in `novapay-data` has not been verified. The Terraform module is an inventory module, not a provisioning module.
-- **Gaps:** TRC PDF generation and review, Day 11 evidence packaging, final tracker/self-assessment review, and approved Git commits and push remain outstanding. RBI/PCI DSS compliance or certification is not claimed.
+- **Gaps:** Final tracker/self-assessment review and approved Git commits and push remain outstanding. Presentation content reconciliation is tracked separately in the Day 11 self-assessment. The Helm validation log, IaC validation record, final validation log and four rendered manifests have been packaged. RBI/PCI DSS compliance or certification is not claimed.
 
 ### D12 — Incident Simulation
 
-- **Status:** Tabletop response and post-mortem documented; synthetic Alertmanager-to-rollback-controller dry-run exercise successfully executed and verified. Final evidence review remains pending.
+- **Status:** Completed — tabletop incident response and post-mortem documented; synthetic Alertmanager-to-rollback-controller webhook and DRY_RUN rollback decision successfully verified. Evidence review completed. No live incident, Prometheus-fired alert, traffic shift or rollback is claimed.
 - **Evidence:** `evidence/day12-incident-simulation-response.md` and `evidence/day12-post-mortem.md`.
 - **Scope:** Three student-designed tabletop alerts, incident timeline and response decisions, pipeline-stage mapping, root-cause hypothesis, rollback decision criteria, lessons learned and corrective actions. Separately, one synthetic critical alert was submitted directly to the AWS Alertmanager API and successfully routed to the rollback controller.
 - **Verified behaviour:** Alertmanager accepted the synthetic alert (HTTP 200); the controller received the webhook (POST /alerts HTTP 200), qualified the alert, verified one available Blue replica and proposed Blue=100% / Green=0% in DRY_RUN mode. The final Istio VirtualService was verified unchanged at Blue=90% / Green=10%.
@@ -96,7 +96,7 @@ This tracker separates design/documentation, implementation, validation and reta
 
 - **Status:** In progress.
 - **Scope:** Review cross-workstream integration, reconcile README and tracker claims against retained evidence, verify deployment and observability documentation, and complete the final self-assessment.
-- **Remaining work:** Resolve documentation inconsistencies, verify evidence references, complete the final self-assessment, and prepare the final submission. D11 remains responsible for TRC presentation generation and review.
+- **Remaining work:** Resolve remaining documentation inconsistencies, verify evidence references, complete the final self-assessment, and prepare the final submission. The D11 TRC presentation PDF deliverable has been completed.
 
 ## Evidence checklist
 
@@ -150,15 +150,15 @@ This tracker separates design/documentation, implementation, validation and reta
 - [x] Helm chart linted and rendered successfully for dev, staging, preprod and prod
 - [x] Four ArgoCD Application manifests validated for the intended manual-sync configuration
 - [x] Day 11 implementation boundaries and deployment prerequisites documented
-- [ ] Technology Risk Committee presentation PDF generated and reviewed
-- [x] Day 11 Helm validation log and IaC validation record packaged; final consistency review completed
+- [x] 18-page NovaPay TRC presentation PDF saved at `evidence/trc-presentation.pdf`, structurally validated, and visually reviewed
+- [x] Day 11 Helm validation log and IaC validation record packaged; implementation evidence consistency checked
 - [ ] Day 11 changes committed and pushed after approval
 
 ## Completion rule
 
 Completion status must distinguish documented design, implemented configuration, tested behaviour and production deployment.
 
-Days 1–15 are tracked above, with D12 documented and final evidence review pending; D13–D15 remain in progress.
+Days 1–12 implementation and exercise deliverables are documented, with the stated deployment and production-readiness limitations. D13 integration, D14 final validation and D15 submission remain in progress.
 
 Completion of Day 10 core observability does not imply production HA, approved SLOs, DORA event ingestion or a Prometheus-triggered live traffic rollback. No design, mockup or dry-run should be represented as production deployment or live behaviour.
 

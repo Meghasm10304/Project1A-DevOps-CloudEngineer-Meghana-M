@@ -129,8 +129,8 @@ The following are intended production SLO targets, not currently enforced deploy
 
 - GitHub Actions does not automatically deploy the published image to Minikube or AWS K3s.
 - ArgoCD GitOps synchronization is not implemented.
-- AWS traffic-weight changes and rollback are manually configured; an automated progressive delivery controller is not implemented.
-- Automated statistical analysis and automated rollback based on error-rate or latency thresholds are not implemented.
+- AWS traffic weights can be configured manually. Controller-driven Istio rollback was also demonstrated using a synthetic alert submitted directly to Alertmanager.
+- The complete Prometheus-generated, metrics-driven alert-to-rollback path has not yet been demonstrated. Automated progressive delivery and production SLO-based promotion remain unimplemented.
 - Prometheus-driven SLO evaluation and automated promotion are not implemented.
 - No sustained-load test establishes zero-downtime behaviour under production-like traffic.
 - The AWS demonstration does not establish a production zero-downtime guarantee.
@@ -151,3 +151,20 @@ Design target: approximately 5 minutes, depending on deployment and verification
 ## Audit Evidence
 
 Retain the Git SHA, image digest, Kubernetes Deployment and Service manifests, Istio Gateway and VirtualService configuration, pod readiness results, application health responses, traffic-distribution samples, PostgreSQL persistence validation, Redis session-sharing validation, rollback results and relevant workflow run references.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Pipeline architecture](../architecture.md)
+- [Blue-Green deployment strategy](../../02-deployment-strategies/blue-green.md)
+- [Canary deployment strategy](../../02-deployment-strategies/canary.md)
+- [Rollback specification](../../06-rollback-specification/rollback-specification.md)
+- [AWS monitoring and automated rollback evidence](../../06-aws-deployment/monitoring-and-automated-rollback.md)

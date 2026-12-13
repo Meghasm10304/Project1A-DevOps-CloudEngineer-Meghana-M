@@ -70,8 +70,8 @@ An agreed API performance-baseline gate is not currently implemented.
 - Integration tests run inside Maven `clean verify` in the `build-test` job; they are not a separate post-scan GitHub Actions job.
 - PostgreSQL Testcontainers 1.21.4 with PostgreSQL 16 is used for database-backed tests.
 - Pact 4.7.7 consumer/provider contract verification is implemented and passed CI validation.
-- The latest local Maven verification completed successfully: 54 unit tests and 18 integration tests passed, with no failures or errors.
-- GitHub Actions Run #48 (`48329597267`) passed all five jobs, including Build and Test.
+- A recorded local targeted Maven verification completed successfully: 54 unit tests and 18 integration tests passed, with no failures or errors. The latest GitHub Actions Run #55 separately passed 58 unit tests and 19 integration tests.
+- GitHub Actions Run #55 (`48624148071`) passed all five jobs, including Build and Test.
 - Surefire/Failsafe reports and JaCoCo output are generated as part of validation.
 - An agreed API performance-baseline gate is not implemented.
 
@@ -82,3 +82,12 @@ Design target: approximately 5 minutes, depending on test and environment startu
 ## Audit Evidence
 
 Retain the Git SHA, Surefire and Failsafe reports, JaCoCo report, database migration test results, Pact consumer/provider verification results, workflow run ID, and timestamps.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

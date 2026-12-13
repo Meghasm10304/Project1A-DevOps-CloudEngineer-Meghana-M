@@ -70,7 +70,7 @@ Severity is assigned by the scanner and risk-ranking process. CVSS is one input,
 
 **Remediation:** Critical/High findings block release until corrected and rescanned. Medium findings require exploitability and impact review, owner, due date, and remediation. A failed scan requires repair of the target, authentication, OpenAPI input, or scanner execution followed by a rerun.
 
-**Implementation status:** ZAP API scanning and a separate High-risk report gate run in CI. The workflow also fails if scan/report generation fails. Baseline and authenticated ZAP API scanning and High-risk report enforcement were validated in GitHub Actions Run #48. The Medium threshold above is not demonstrated as enforced. ZAP does not replace production runtime web-application protection.
+**Implementation status:** ZAP API scanning and a separate High-risk report gate run in CI. The workflow also fails if scan/report generation fails. Baseline and authenticated ZAP API scanning and High-risk report enforcement were validated in GitHub Actions Run #55. The Medium threshold above is not demonstrated as enforced. ZAP does not replace production runtime web-application protection.
 
 **Mapping:** RBI 2026 Chapter V paragraphs 79–86 and 149–155; PCI DSS 6.4.1 and 6.4.2. ZAP is supporting test evidence, not the runtime protection required by 6.4.2.
 
@@ -322,7 +322,7 @@ PCI DSS applicability is determined by the cardholder data environment and the e
 | Capability | Status |
 |---|---|
 | SonarQube SAST job and quality-gate wait | Implemented; numeric profile thresholds require independent configuration verification |
-| OWASP ZAP API scan and High-risk report enforcement | Baseline and authenticated DAST with High-risk report enforcement validated in GitHub Actions Run #48; Medium threshold enforcement not demonstrated |
+| OWASP ZAP API scan and High-risk report enforcement | Baseline and authenticated DAST with High-risk report enforcement validated in GitHub Actions Run #55; Medium threshold enforcement not demonstrated |
 | CycloneDX/Syft SBOM generation | Implemented |
 | Trivy report gate | Implemented; current gate blocks Critical and High findings above configured CVSS threshold |
 | Licence classification and prohibited identifier blocking | Implemented; Legal REVIEW findings currently non-blocking in CI |
@@ -344,3 +344,22 @@ PCI DSS applicability is determined by the cardholder data environment and the e
 - PCI SSC FAQ on superseded PCI DSS v4.x requirements after 31 March 2025: https://www.pcisecuritystandards.org/faqs/1593/
 
 **Review note:** Regulatory and standards references must be revalidated by the organisation's compliance/legal function before production adoption. This is an engineering design and assessment deliverable, not legal advice, an audit opinion, or a certification.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Pipeline architecture](../01-pipeline-architecture/architecture.md)
+- [Stage 7: Policy gate](../01-pipeline-architecture/stage-details/stage-07-policy-gate.md)
+- [Control mapping](control-mapping.md)
+- [Licence policy decision](licence-policy-decision.md)
+- [Remediation catalogue](remediation-catalogue.md)
+- [Deployment runbook](../../runbooks/deployment-runbook.md)
+- [Incident playbook](../../runbooks/incident-playbook.md)

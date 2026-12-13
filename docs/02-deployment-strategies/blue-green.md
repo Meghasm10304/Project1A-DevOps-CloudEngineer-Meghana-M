@@ -22,7 +22,7 @@ The environments are separate demonstrations. Their capabilities and evidence mu
 | Traffic switching | Manual Kubernetes Service selector | Istio VirtualService |
 | Weighted traffic routing | Not implemented | Manual 90/10 routing tested |
 | Manual Blue rollback | Tested | Tested |
-| Automated rollback | Not implemented | Not implemented |
+| Controller-driven rollback via synthetic Alertmanager alert | Not implemented | Demonstrated in AWS; Prometheus-generated alert triggering the complete chain not yet demonstrated |
 | Different application releases in Blue and Green | Different tags used; distinct source versions not established | Implemented and validated using different immutable GHCR image digests; Green canary-v2 release identity verified |
 | Multi-node high availability | Not implemented | Not implemented |
 
@@ -236,3 +236,20 @@ The current AWS environment is a single-node demonstration cluster using K3s loc
 - [ ] Automated rollback implemented and tested.
 - [ ] Sustained-load zero-interruption validation completed.
 - [ ] Production multi-node resilience validated.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Pipeline architecture](../01-pipeline-architecture/architecture.md)
+- [Stage 8: Deployment and verification](../01-pipeline-architecture/stage-details/stage-08-deployment.md)
+- [Canary deployment strategy](canary.md)
+- [Rollback specification](../06-rollback-specification/rollback-specification.md)
+- [AWS monitoring and automated rollback evidence](../06-aws-deployment/monitoring-and-automated-rollback.md)

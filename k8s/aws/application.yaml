@@ -117,8 +117,8 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: novapay
@@ -128,16 +128,22 @@ spec:
       labels:
         app: novapay
         version: green
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/actuator/prometheus"
+        prometheus.io/port: "8081"
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 45
       containers:
         - name: payments-api
-          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:e550888410fe37ce9e4ebf7ce051dd47255709366f653065f492bbed494a4244
+          image: ghcr.io/meghasm10304/project1a-devops-cloudengineer-meghana-m@sha256:b26afd7b9ef73c2f0f63b32d80d19d427547ad4974ba199bb4c759cceec8363b
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8080
+            - name: management
+              containerPort: 8081
           env:
             - name: DB_URL
               value: jdbc:postgresql://novapay-postgres:5432/novapay
@@ -162,7 +168,7 @@ spec:
             - name: APP_ENVIRONMENT
               value: aws-green
             - name: GIT_SHA
-              value: 0dad438c3808107a0749b28f8f9f1285048865be
+              value: c37b434f19f904d7d4613c04744b9a77d85c21dd
             - name: SESSION_COOKIE_SECURE
               value: "false"
             - name: JAVA_OPTS
@@ -170,20 +176,20 @@ spec:
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
-              port: 8080
+              port: 8081
             periodSeconds: 5
             failureThreshold: 36
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
-              port: 8080
+              port: 8081
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness
-              port: 8080
+              port: 8081
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3

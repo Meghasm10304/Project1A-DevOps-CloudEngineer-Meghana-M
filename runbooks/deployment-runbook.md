@@ -301,3 +301,22 @@ A deployment is complete only when:
 - [Google SRE — Incident Management Guide](https://sre.google/resources/practices-and-processes/incident-management-guide/): preparation, incident roles, coordination and communication.
 
 Review the live manifests and current environment before executing commands. Examples must be adapted to the actual release and verified configuration.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
+
+## Related documents
+
+- [Compliance control mapping](../docs/03-compliance-gates/control-mapping.md)
+- [Compliance gate specification](../docs/03-compliance-gates/compliance-gate-specification.md)
+- [Rollback specification](../docs/06-rollback-specification/rollback-specification.md)
+- [Pipeline architecture](../docs/01-pipeline-architecture/architecture.md)
+- [Blue-Green deployment strategy](../docs/02-deployment-strategies/blue-green.md)
+- [Canary deployment strategy](../docs/02-deployment-strategies/canary.md)
+- [AWS monitoring and automated rollback evidence](../docs/06-aws-deployment/monitoring-and-automated-rollback.md)

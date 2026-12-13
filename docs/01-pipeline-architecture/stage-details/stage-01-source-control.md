@@ -107,3 +107,12 @@ For each run, retain the triggering event, branch or tag, commit SHA, workflow r
 
 ### Current limitation
 The active feature branch is used for development and validation. A branch name or successful workflow run alone does not establish that the production branch is protected.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.

@@ -43,3 +43,12 @@
 - Do not treat a successful schema migration as proof that every application version is compatible.
 - Keep application rollback and database recovery as separate procedures.
 - The matrix describes the intended compatibility model; simultaneous deployment of two independent application versions has not yet been demonstrated in the local project.
+
+## AI Assistance and Attribution
+
+AI tools assisted with technical research, documentation drafting,
+troubleshooting and review. The learner is responsible for the
+design decisions, implementation, execution, validation and
+understanding of the work presented here. All implementation
+claims are subject to the evidence and limitations documented
+in this repository.
