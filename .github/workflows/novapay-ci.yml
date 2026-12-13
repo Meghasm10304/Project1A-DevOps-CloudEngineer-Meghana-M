@@ -54,14 +54,19 @@ jobs:
             -DoutputFormat=json \
             -DoutputName=novapay-dependencies \
             -DincludeTestScope=false
-      - name: Upload test reports and SonarQube inputs
+      - name: Enforce dependency licence policy
+        working-directory: ${{ github.workspace }}
+        run: |
+          python pipeline/security/scripts/report_gate.py \
+            license app/target/novapay-dependencies.json
+      # Artifact storage is supplementary; a full quota must not block CI gates.
+      - name: Upload test reports
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: novapay-test-reports
           path: |
-            app/target/classes
-            app/target/test-classes
             app/target/surefire-reports
             app/target/failsafe-reports
             app/target/site/jacoco
@@ -76,11 +81,6 @@ jobs:
           path: app/target/novapay-dependencies.json
           if-no-files-found: warn
           retention-days: 7
-      - name: Enforce dependency licence policy
-        working-directory: ${{ github.workspace }}
-        run: |
-          python pipeline/security/scripts/report_gate.py \
-            license app/target/novapay-dependencies.json
 
   # Docker build, application smoke test and container security
   docker-smoke:
@@ -416,11 +416,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Download build and coverage artifacts
-        uses: actions/download-artifact@v7
-        with:
-          name: novapay-test-reports
-          path: app/target
+      # Rebuild locally on the SonarQube runner so analysis does not depend
+      # on an Actions artifact being available or the artifact quota.
+      - name: Build and run tests for SonarQube inputs
+        working-directory: app
+        run: mvn -B -ntp clean verify
       - name: Run SonarQube analysis
         working-directory: app
         env:
