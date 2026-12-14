@@ -82,7 +82,7 @@ This tracker separates design/documentation, implementation, validation and reta
 - **Helm:** The NovaPay chart includes Deployment and Service templates and environment-specific values for dev, staging, preprod and prod. `helm lint` passed, and `helm template` rendered successfully for all four environments.
 - **ArgoCD:** Four Application manifests target the corresponding environment namespaces and Helm values files. YAML parsing and checks for the intended manual-sync configuration passed. ArgoCD installation, private-repository authentication and live synchronization have not been performed.
 - **Integration boundaries:** The Helm chart has not been installed on AWS. Its resource naming must be reviewed before deployment. The Redis endpoint matches the environment application manifests, but the shared Redis Service in `novapay-data` has not been verified. The Terraform module is an inventory module, not a provisioning module.
-- **Gaps:** Final tracker/self-assessment review and approved Git commits and push remain outstanding. Presentation content reconciliation is tracked separately in the Day 11 self-assessment. The Helm validation log, IaC validation record, final validation log and four rendered manifests have been packaged. RBI/PCI DSS compliance or certification is not claimed.
+- **Gaps:** Final tracker/self-assessment review remains outstanding. Day 11 implementation and evidence files were committed and pushed in commit `8c0978a`. Presentation content reconciliation is tracked separately in the Day 11 self-assessment. The Helm validation log, IaC validation record, final validation log and four rendered manifests have been packaged. Terraform was validated as a read-only inventory module; no infrastructure was provisioned or modified. RBI/PCI DSS compliance or certification is not claimed.
 
 ### D12 — Incident Simulation
 
@@ -152,7 +152,7 @@ This tracker separates design/documentation, implementation, validation and reta
 - [x] Day 11 implementation boundaries and deployment prerequisites documented
 - [x] 18-page NovaPay TRC presentation PDF saved at `evidence/trc-presentation.pdf`, structurally validated, and visually reviewed
 - [x] Day 11 Helm validation log and IaC validation record packaged; implementation evidence consistency checked
-- [ ] Day 11 changes committed and pushed after approval
+- [x] Day 11 changes committed and pushed (`8c0978a`, included in `origin/main`)
 
 ## Completion rule
 

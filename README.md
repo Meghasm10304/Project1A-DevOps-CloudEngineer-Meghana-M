@@ -12,7 +12,7 @@ The project explores secure CI/CD, software supply-chain controls, database migr
 
 The implementation combines local validation with an AWS-hosted single-node K3s demonstration. Documentation distinguishes target-state architecture, implemented configuration, tested behaviour and production deployment. This is an engineering demonstration, not a certified banking platform or a claim of RBI or PCI DSS compliance.
 
-## Project Status — 13 December 2026
+## Project Status — 14 December 2026
 
 | Day | Workstream | Status |
 |---|---|---|
