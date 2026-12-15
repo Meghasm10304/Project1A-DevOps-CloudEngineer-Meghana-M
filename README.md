@@ -1,12 +1,8 @@
 # NovaPay — Zero-Downtime CI/CD Pipeline
 
-**Track:** DevOps & Cloud Engineer  
 **Project:** Zero-Downtime CI/CD Pipeline with Compliance Gates for Banking Applications  
-**Institution:** Zetheta Algorithms Private Limited
 
 ## Project Overview
-
-NovaPay is a demonstration payment API and DevOps delivery platform developed against a 15-day DevOps & Cloud Engineer assessment.
 
 The project explores secure CI/CD, software supply-chain controls, database migration strategies, Kubernetes deployment patterns, compliance-oriented policy checks, rollback automation, observability, incident response and infrastructure as code.
 
